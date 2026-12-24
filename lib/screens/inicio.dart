@@ -130,7 +130,7 @@ class _Cabecalho extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Logotipo(altura: 20),
+              const SimboloSL(altura: 36),
               const SizedBox(height: 24),
               Text('Olá, $nome', style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 4),
