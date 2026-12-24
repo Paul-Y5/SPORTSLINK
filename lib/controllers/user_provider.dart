@@ -30,7 +30,7 @@ class UserProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString();
+      _error = mensagemDeErro(e);
       _isLoading = false;
       notifyListeners();
       return false;
@@ -66,7 +66,7 @@ class UserProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString();
+      _error = mensagemDeErro(e);
       _isLoading = false;
       notifyListeners();
       return false;
@@ -76,6 +76,13 @@ class UserProvider with ChangeNotifier {
   /// Logout
   Future<void> logout() async {
     await _apiService.logout();
+    _user = null;
+    notifyListeners();
+  }
+  
+  /// Eliminar a conta no servidor. Em caso de erro, a sessão mantém-se.
+  Future<void> deleteAccount() async {
+    await _apiService.deleteAccount();
     _user = null;
     notifyListeners();
   }
@@ -124,7 +131,7 @@ class UserProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString();
+      _error = mensagemDeErro(e);
       _isLoading = false;
       notifyListeners();
       return false;

@@ -1,6 +1,6 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:sports_link/config.dart';
 import 'package:sports_link/services/auth_service.dart';
 
 /// Exception thrown when API requests fail.
@@ -14,17 +14,19 @@ class ApiException implements Exception {
   String toString() => 'ApiException: $message (status: $statusCode)';
 }
 
+/// Text to show the user for any failure of an API call.
+String mensagemDeErro(Object erro) =>
+    erro is ApiException ? erro.message : 'Sem ligação ao servidor. Tenta de novo.';
+
 /// Central service for all API communications.
 /// 
 /// Provides methods for authentication, user management, field operations,
 /// match handling, reservations, and friend management.
 class ApiService {
-  /// Base URL for the API.
-  /// For Android Emulator: Use 'http://10.0.2.2:8000/api'
-  /// For Physical Device: Use your machine's LAN IP (e.g. 'http://192.168.1.X:8000/api')
-  // Para dispositivo físico: Use o IP do computador
-  // Para emulador Android: Use 'http://10.0.2.2:8000/api'
-  static const String baseUrl = 'http://192.168.1.65:8000/api';
+  static const String baseUrl = '$apiBaseUrl/api';
+
+  /// Renewal in progress, shared by all requests that find the session expired.
+  static Future<void>? _renewal;
   
   final AuthService _authService = AuthService();
   
@@ -36,14 +38,12 @@ class ApiService {
     };
     
     if (requireAuth) {
-      final token = await _authService.getAccessToken();
-      debugPrint('ApiService._getHeaders: token=${token != null ? "present (${token.substring(0, 20)}...)" : "NULL"}');
-      if (token != null) {
-        headers['Authorization'] = 'Bearer $token';
-        debugPrint('ApiService._getHeaders: Authorization header added');
-      } else {
-        debugPrint('ApiService._getHeaders: NO Authorization header - token is null!');
+      if (await _authService.getAccessToken() == null &&
+          await _authService.getRefreshToken() != null) {
+        await (_renewal ??= refreshToken().whenComplete(() => _renewal = null));
       }
+      final token = await _authService.getAccessToken();
+      if (token != null) headers['Authorization'] = 'Bearer $token';
     }
     
     return headers;
@@ -53,15 +53,16 @@ class ApiService {
   dynamic _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       if (response.body.isEmpty) return null;
-      return jsonDecode(response.body);
+      return jsonDecode(utf8.decode(response.bodyBytes));
     }
     
     String message;
     try {
-      final body = jsonDecode(response.body);
-      message = body['detail'] ?? 'Unknown error';
+      final detail = jsonDecode(utf8.decode(response.bodyBytes))['detail'];
+      // Validation errors come as a list
+      message = detail is List ? 'Valor inválido em: ${detail.first['loc'].last}' : detail;
     } catch (_) {
-      message = 'Request failed with status ${response.statusCode}';
+      message = 'Erro no servidor (${response.statusCode})';
     }
     
     throw ApiException(message, statusCode: response.statusCode);
@@ -148,6 +149,7 @@ class ApiService {
       body: jsonEncode({'refresh_token': refreshToken}),
     );
     
+    if (response.statusCode == 401) await _authService.clearTokens();
     final data = _handleResponse(response);
     await _authService.saveTokens(
       accessToken: data['access_token'],
@@ -207,6 +209,25 @@ class ApiService {
     return _handleResponse(response);
   }
 
+  /// Permanently delete the current user's account and end the session.
+  Future<void> deleteAccount() async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/users/me'),
+      headers: await _getHeaders(),
+    );
+    _handleResponse(response);
+    await logout();
+  }
+  
+  /// All achievements, with the date for those the user has unlocked.
+  Future<List<dynamic>> getConquistas() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/gamification/achievements'),
+      headers: await _getHeaders(),
+    );
+    return _handleResponse(response) as List<dynamic>;
+  }
+
   // ============================================================
   // FIELDS
   // ============================================================
@@ -235,6 +256,16 @@ class ApiService {
       headers: await _getHeaders(),
     );
     return _handleResponse(response);
+  }
+  
+  /// Hours already booked in a private field, from [inicio] to [fim] (yyyy-MM-dd).
+  Future<List<dynamic>> getOcupacao(int campoId, String inicio, String fim) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/campos/$campoId/ocupacao')
+          .replace(queryParameters: {'inicio': inicio, 'fim': fim}),
+      headers: await _getHeaders(),
+    );
+    return _handleResponse(response) as List<dynamic>;
   }
   
   /// Create a new sports field.

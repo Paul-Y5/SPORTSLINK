@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'dart:convert';
 
 /// Service for managing JWT authentication tokens.
@@ -10,13 +9,8 @@ import 'dart:convert';
 class AuthService {
   // Singleton instance
   static final AuthService _instance = AuthService._internal();
-  factory AuthService() {
-    debugPrint('AuthService: Factory called, returning instance with hashCode=${_instance.hashCode}');
-    return _instance;
-  }
-  AuthService._internal() {
-    debugPrint('AuthService._internal: Creating singleton instance with hashCode=$hashCode');
-  }
+  factory AuthService() => _instance;
+  AuthService._internal();
   
   // Token storage (in-memory for development)
   String? _accessToken;
@@ -28,33 +22,22 @@ class AuthService {
     required String accessToken,
     required String refreshToken,
   }) async {
-    debugPrint('AuthService.saveTokens: [hashCode=$hashCode] Saving tokens...');
-    debugPrint('AuthService.saveTokens: accessToken length=${accessToken.length}, starts with: ${accessToken.substring(0, 30)}...');
     _accessToken = accessToken;
     _refreshToken = refreshToken;
     _tokenPayload = _decodeToken(accessToken);
-    debugPrint('AuthService.saveTokens: [hashCode=$hashCode] _accessToken is now: ${_accessToken != null ? "SET (len=${_accessToken!.length})" : "NULL"}');
-    debugPrint('AuthService.saveTokens: _tokenPayload=$_tokenPayload');
-    debugPrint('AuthService.saveTokens: Tokens saved successfully');
   }
   
   /// Retrieve access token if valid.
   /// 
   /// Returns null if token is expired or not available.
   Future<String?> getAccessToken() async {
-    debugPrint('AuthService.getAccessToken: [hashCode=$hashCode] called');
-    debugPrint('AuthService.getAccessToken: _accessToken=${_accessToken != null ? "present (len=${_accessToken!.length})" : "NULL"}');
     if (_accessToken == null) {
-      debugPrint('AuthService.getAccessToken: RETURNING NULL - no token stored!');
       return null;
     }
     final expired = isTokenExpired();
-    debugPrint('AuthService.getAccessToken: isTokenExpired=$expired');
     if (!expired) {
-      debugPrint('AuthService.getAccessToken: RETURNING VALID TOKEN');
       return _accessToken;
     }
-    debugPrint('AuthService.getAccessToken: RETURNING NULL - token expired!');
     return null;
   }
   
@@ -68,7 +51,6 @@ class AuthService {
     _accessToken = null;
     _refreshToken = null;
     _tokenPayload = null;
-    debugPrint('AuthService: Tokens cleared');
   }
   
   /// Check if user is authenticated with valid token.
@@ -82,13 +64,11 @@ class AuthService {
   /// to provide safety margin for API requests.
   bool isTokenExpired() {
     if (_tokenPayload == null) {
-      debugPrint('AuthService: Token expired - payload is null');
       return true;
     }
     
     final exp = _tokenPayload!['exp'] as int?;
     if (exp == null) {
-      debugPrint('AuthService: Token expired - exp claim is null. Payload: $_tokenPayload');
       return true;
     }
     
@@ -96,7 +76,6 @@ class AuthService {
     final bufferTime = expiryDate.subtract(const Duration(seconds: 30));
     final isExpired = DateTime.now().isAfter(bufferTime);
     
-    debugPrint('AuthService: Token exp=$exp, expiryDate=$expiryDate, isExpired=$isExpired');
     return isExpired;
   }
   /// Extract user ID from current token.
@@ -123,7 +102,6 @@ class AuthService {
       final decoded = utf8.decode(base64Url.decode(normalized));
       return jsonDecode(decoded) as Map<String, dynamic>;
     } catch (e) {
-      debugPrint('AuthService: Failed to decode token: $e');
       return null;
     }
   }

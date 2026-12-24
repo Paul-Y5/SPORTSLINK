@@ -13,12 +13,13 @@
 
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:sports_link/config.dart';
 // import 'package:flutter_stripe/flutter_stripe.dart';
 
 /// Payment service for Stripe integration
 class PaymentService {
   /// Base URL for the backend API
-  static const String baseUrl = 'http://192.168.1.65:8000';
+  static const String baseUrl = apiBaseUrl;
 
   /// Stripe publishable key (get from backend or environment)
   static const String stripePublishableKey = 'pk_test_YOUR_KEY_HERE';
