@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/user_provider.dart';
 import 'package:sports_link/widgets/estados.dart';
 import 'package:sports_link/widgets/formulario.dart';
+import 'package:sports_link/widgets/logotipo.dart';
 
 /// Same rules as the server. Returns what is missing, or null.
 String? erroDaPassword(String password) {
@@ -43,7 +44,7 @@ class LoginPage extends StatelessWidget {
               child: Column(
                 children: [
                   const SizedBox(height: 40),
-                  Image.asset('img/logotipo.png', height: 36, semanticLabel: 'SPORTSLINK'),
+                  const Logotipo(altura: 30),
                   const SizedBox(height: 12),
                   Text(
                     'Reserva campos e encontra quem jogue contigo.',

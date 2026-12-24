@@ -15,6 +15,7 @@ import 'package:sports_link/utils/weather_fetch.dart';
 import 'package:sports_link/widgets/card_partida.dart';
 import 'package:sports_link/widgets/card_reserva.dart';
 import 'package:sports_link/widgets/estados.dart';
+import 'package:sports_link/widgets/logotipo.dart';
 
 typedef _Dados = ({List<Partida> minhas, List<Partida> abertas, List<ReservaComCampo> reservas});
 
@@ -129,7 +130,7 @@ class _Cabecalho extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Image.asset('img/logotipo.png', height: 22, semanticLabel: 'SPORTSLINK'),
+              const Logotipo(altura: 20),
               const SizedBox(height: 24),
               Text('Olá, $nome', style: Theme.of(context).textTheme.headlineMedium),
               const SizedBox(height: 4),
