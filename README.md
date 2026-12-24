@@ -1,26 +1,73 @@
-# sports_link
+# 📱 SPORTSLINK Mobile
 
-APP-SportsLink by PAULO&RAFA
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev/)
+[![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart)](https://dart.dev/)
 
-This project is a starting point for a Flutter application.
+Flutter mobile app for sports field booking and match scheduling.
 
-A few resources to get you started if this is your first Flutter project:
+## Getting Started
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### Prerequisites
+- Flutter SDK 3.x
+- Android Studio / Xcode
+- Running backend API (see [sportslink-backend](../sportslink-backend/))
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### Installation
 
-Libraries:
-intl_phone_number_input: ^0.7.4
-http: ^1.3.0
-geolocator: ^13.0.4
-geocoding: ^3.0.0
-weather_icons: ^3.0.0
-flutter_map: ^8.1.1
+```bash
+cd sportslink-mobile
 
-APIs:
-https://restcountries.com/v3.1/all
-https://openweathermap.org/api
+# Get dependencies
+flutter pub get
+
+# Run app
+flutter run
+```
+
+### API address
+
+Set when building or running; the default is in `lib/config.dart`.
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000   # Android emulator
+flutter run --dart-define=API_BASE_URL=https://api.example.com
+```
+
+## Screens
+
+The five areas of the bottom bar, and what opens from them:
+
+| Area | What it does |
+|------|--------------|
+| Início | Next booking or match, open matches, weather at the user's position |
+| Campos | List and map of fields, search, field details, booking, adding a public field |
+| Partidas | Open matches and the user's own; create, join and leave |
+| Reservas | Upcoming, past and cancelled bookings |
+| Perfil | Level, friends, profile form, settings |
+
+The structure of the code is in
+[FRONTEND_ARCHITECTURE.md](../docs/FRONTEND_ARCHITECTURE.md).
+
+## Testing
+
+```bash
+# Run all tests
+flutter test
+
+# With coverage
+flutter test --coverage
+```
+
+## Build
+
+```bash
+# Android APK
+flutter build apk --release
+
+# iOS
+flutter build ios --release
+```
+
+## License
+
+MIT © Paulo Cunha, Rafael Ferreira, Diogo Duarte and Tomás Hilário

@@ -1,82 +1,45 @@
-import 'package:flutter/material.dart';
 import 'package:sports_link/models/campo.dart';
-import 'package:sports_link/models/ponto.dart';
-import 'package:sports_link/models/reserva.dart';
 
-class CampoPriv extends Campo {
-  int idArrendador;
-  double preco;
-  Map<String, List<TimeOfDay>> diasFuncionamento;
-  Map<DateTime, List<Reserva>> reservas = {};
+/// Opening hours and hourly price for one day of the week.
+class Disponibilidade {
+  final int diaSemana; // 1 is Sunday, 7 is Saturday
+  final String abertura; // HH:MM
+  final String fecho;
+  final double preco;
 
-  CampoPriv({
-    required this.idArrendador,
-    required super.id,
-    required super.idPonto,
-    required super.idMapa,
-    required super.nome,
-    required super.comprimento,
-    required super.largura,
-    required super.ocupado,
-    required super.descricao,
-    required super.ponto,
-    super.imagem,
+  const Disponibilidade({
+    required this.diaSemana,
+    required this.abertura,
+    required this.fecho,
     required this.preco,
-    required this.diasFuncionamento,
   });
 
-  factory CampoPriv.fromJson(Map<String, dynamic> json) {
-    return CampoPriv(
-      idArrendador: json['ID_Arrendador'] as int,
-      id: json['ID'] as int,
-      idPonto: json['ID_Ponto'] as int,
-      idMapa: json['ID_Mapa'] as int,
-      nome: json['Nome'] as String,
-      comprimento: (json['Comprimento'] as num).toDouble(),
-      largura: (json['Largura'] as num).toDouble(),
-      ocupado: json['Ocupado'] as bool,
-      descricao: json['Descricao'] as String,
-      ponto: Ponto.fromJson(json['ponto']),
-      preco: (json['Preco'] as num).toDouble(),
-      diasFuncionamento: (json['DiasFuncionamento'] as Map<String, dynamic>).map(
-        (key, value) => MapEntry(
-          key,
-          (value as List<dynamic>).map((time) {
-            final dateTime = DateTime.parse(time);
-            return TimeOfDay.fromDateTime(dateTime);
-          }).toList(),
-        ),
-      ),
-    );
-    
-  }
+  factory Disponibilidade.fromJson(Map<String, dynamic> json) => Disponibilidade(
+    diaSemana: json['dia_semana'] as int,
+    abertura: json['hora_abertura'] as String,
+    fecho: json['hora_fecho'] as String,
+    preco: (json['preco'] as num).toDouble(),
+  );
+}
 
-  @override
-  Map<String, dynamic> toJson() {
-    final base = super.toJson();
-    base['ID_Arrendador'] = idArrendador;
-    base['Preco'] = preco;
-    base['DiasFuncionamento'] = diasFuncionamento.map(
-      (key, value) => MapEntry(
-        key,
-        value.map((time) {
-          final now = DateTime.now();
-          final dateTime = DateTime(
-            now.year,
-            now.month,
-            now.day,
-            time.hour,
-            time.minute,
-          );
-          return dateTime.toIso8601String();
-        }).toList(),
-      ),
-    );
-    return base;
-  }
+class CampoPriv extends Campo {
+  final List<Disponibilidade> disponibilidades;
 
-  @override
-  String toString() {
-    return 'CampoPriv(${super.toString()}, idArrendador: $idArrendador, preco: $preco, diasFuncionamento: $diasFuncionamento)';
-  }
+  CampoPriv.fromJson(super.json)
+    : disponibilidades = [
+        for (final item in json['disponibilidades'] ?? []) Disponibilidade.fromJson(item),
+      ],
+      super.deJson();
+
+  /// Lowest hourly price, or null without opening hours. Bookings use the price of their hours.
+  double? get preco =>
+      disponibilidades.isEmpty
+          ? null
+          : disponibilidades.map((h) => h.preco).reduce((a, b) => a < b ? a : b);
+
+  /// [diaSemana] as in [DateTime.weekday]: 1 is Monday, 7 is Sunday.
+  List<Disponibilidade> horarios(int diaSemana) =>
+      disponibilidades.where((h) => h.diaSemana == diaSemana % 7 + 1).toList();
+
+  List<Disponibilidade> horariosDoDia(DateTime dia) => horarios(dia.weekday);
 }

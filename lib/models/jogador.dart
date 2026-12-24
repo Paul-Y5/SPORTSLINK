@@ -1,257 +1,75 @@
-import 'package:flutter/material.dart';
-import 'package:sports_link/models/avaliation.dart';
 import 'package:sports_link/models/conquista.dart';
-import 'package:sports_link/models/desportos.dart';
-import 'package:sports_link/models/partida.dart';
-import 'package:sports_link/models/utilizador.dart';
 
-class Jogador extends Utilizador {
-  // Atributos específicos do Jogador
-  int idade;
-  double altura = 0.0;
-  double peso = 0.0;
-  String descricao;
-
-  List<Desportos> desportos = [];
-  List<Utilizador> amigos = [];
-  List<Utilizador> pedidosAmizade = [];
-  List<Avaliation> avaliacoes = [];
-  int numAvaliacoes = 0;
-  double mediaAvaliacoes = 0.0;
-
-  bool isInPartida = false;
-  bool isOnline = false;
-
-  List<Partida> partidas = [];
-  final List<Conquista> conquistas = [];
+/// A player. Contacts, birth date and body measures only come for the signed-in user.
+class Jogador {
+  final int id;
+  final String nome;
+  final String email;
+  final String? numTele;
+  final String? nacionalidade;
+  final DateTime? dataNascimento;
+  final String? descricao;
+  final double? peso; // kg
+  final double? altura; // m
+  final int nivel;
+  int xp;
+  final List<Conquista> conquistas;
 
   Jogador({
-    required super.id,
-    required super.nome,
-    required super.email,
-    required super.numTele,
-    required super.password,
-    required super.nacionalidade,
-    required this.idade, required this.isInPartida,
-    required this.isOnline,
-    required this.descricao, required super.utilizador, required super.createDate, required super.nivel,
+    required this.id,
+    required this.nome,
+    this.email = '',
+    this.numTele,
+    this.nacionalidade,
+    this.dataNascimento,
+    this.descricao,
+    this.peso,
+    this.altura,
+    this.nivel = 1,
+    this.xp = 0,
+    this.conquistas = const [],
   });
 
+  /// The profile has the account under "utilizador"; the friends list is flat.
   factory Jogador.fromJson(Map<String, dynamic> json) {
+    final Map<String, dynamic> conta = json['utilizador'] ?? json;
     return Jogador(
       id: json['id'] as int,
-      nome: json['nome'] as String,
-      email: json['email'] as String,
-      numTele: json['numTele'] as int,
-      password: json['password'] as String,
-      nacionalidade: json['nacionalidade'] as String,
-      idade: json['idade'] as int,
-      isInPartida: json['isInPartida'] as bool? ?? false,
-      isOnline: json['isOnline'] as bool? ?? false,
-      descricao: json['descricao'] as String, 
-      utilizador: '', 
-      createDate: null, 
-      nivel: json['nivel'] as double,
+      nome: conta['nome'] as String? ?? '',
+      email: conta['email'] as String? ?? '',
+      numTele: conta['num_tele'] as String?,
+      nacionalidade: conta['nacionalidade'] as String?,
+      dataNascimento:
+          json['data_nascimento'] == null ? null : DateTime.parse(json['data_nascimento']),
+      descricao: json['descricao'] as String?,
+      peso: (json['peso'] as num?)?.toDouble(),
+      altura: (json['altura'] as num?)?.toDouble(),
+      nivel: (json['level'] as num?)?.toInt() ?? 1,
+      xp: json['xp'] as int? ?? 0,
+      conquistas: [for (final c in json['conquistas'] ?? []) Conquista.fromJson(c)],
     );
   }
 
-  @override
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'nome': nome,
-      'email': email,
-      'numTele': numTele,
-      'password': password,
-      'nacionalidade': nacionalidade,
-      'idade': idade,
-      'descricao': descricao,
-    };
+  String get primeiroNome => nome.trim().split(RegExp(r'\s+')).first;
+
+  int? get idade {
+    final nascimento = dataNascimento;
+    if (nascimento == null) return null;
+    final hoje = DateTime.now();
+    final jaFezAnos = (hoje.month, hoje.day).compareTo((nascimento.month, nascimento.day)) >= 0;
+    return hoje.year - nascimento.year - (jaFezAnos ? 0 : 1);
   }
 
-  @override
-  String toString() {
-    return 'Jogador{id: $id, nome: $nome, email: $email, numTele: $numTele, password: $password, nacionalidade: $nacionalidade, idade: $idade, descricao: $descricao}';
+  /// Same rule as the server: level n starts at 100 × (n − 1)² points.
+  int get xpProximoNivel => 100 * nivel * nivel;
+
+  /// Progress to the next level, from 0 to 1.
+  double get progressToNextLevel {
+    final base = 100 * (nivel - 1) * (nivel - 1);
+    return ((xp - base) / (xpProximoNivel - base)).clamp(0.0, 1.0);
   }
+}
 
-  // Setters
-  Jogador setAltura(double altura) {
-    this.altura = altura;
-    return this;
-  }
-
-  Jogador setPartidas(List<Partida> partidas) {
-    this.partidas = partidas;
-    return this;
-  }
-
-  Jogador setAmigos(List<Utilizador> amigos) {
-    this.amigos = amigos;
-    return this;
-  }
-
-  Jogador setDesportos(List<Desportos> desportos) {
-    this.desportos = desportos;
-    return this;
-  }
-
-  Jogador setAvaliacoes(List<Avaliation> avaliacoes) {
-    this.avaliacoes = avaliacoes;
-    return this;
-  }
-
-  Jogador setNumAvaliacoes(int numAvaliacoes) {
-    this.numAvaliacoes = numAvaliacoes;
-    return this;
-  }
-
-  Jogador setPeso(double peso) {
-    this.peso = peso;
-    return this;
-  }
-
-  Jogador setDescricao(String descricao) {
-    this.descricao = descricao;
-    return this;
-  }
-
-  Jogador setIdade(int idade) {
-    this.idade = idade;
-    return this;
-  }
-
-  Jogador setNacionalidade(String nacionalidade) {
-    this.nacionalidade = nacionalidade;
-    return this;
-  }
-
-  Jogador setUtilizador(String utilizador) {
-    this.utilizador = utilizador;
-    return this;
-  }
-
-  Jogador setCreateDate(DateTime createDate) {
-    this.createDate = createDate;
-    return this;
-  }
-
-  Jogador setNumTele(int numTele) {
-    this.numTele = numTele;
-    return this;
-  }
-
-  Jogador setEmail(String email) {
-    this.email = email;
-    return this;
-  }
-
-  Jogador setNome(String nome) {
-    this.nome = nome;
-    return this;
-  }
-
-  // Método para adicionar um amigo
-  void adicionarAmigo(Utilizador amigo) {
-    amigos.add(amigo);
-  }
-
-  // Método para remover um amigo
-  void removerAmigo(Utilizador amigo) {
-    amigos.remove(amigo);
-  }
-
-  // Método para adicionar uma partida
-  void adicionarPartida(Partida partida) {
-    partidas.add(partida);
-  }
-
-  // Método para remover uma partida
-  void removerPartida(Partida partida) {
-    partidas.remove(partida);
-  }
-
-
-  // Método para adicionar um desporto
-  void adicionarDesporto(Desportos desporto) {
-    if (!desportos.contains(desporto)) {
-      desportos.add(desporto);
-    } else {
-      debugPrint('Desporto já adicionado!');
-    }
-  }
-
-  // Método para remover um desporto
-  void removerDesporto(Desportos desporto) {
-    if (desportos.contains(desporto)) {
-      desportos.remove(desporto);
-    } else {
-      debugPrint('Desporto não encontrado!');
-    }
-  }
-
-  // Método para adicionar uma conquista
-  void adicionarConquista(Conquista conquista) {
-    conquistas.add(conquista);
-  }
-
-  void desbloquearConquista(String nomeConquista) {
-    for (var conquista in conquistas) {
-      if (conquista.nome == nomeConquista) {
-        conquista.desbloquear();
-      }
-    }
-  }
-
-  void mostrarConquistas() {
-    for (var conquista in conquistas) {
-      String status = conquista.desbloqueada ? "Desbloqueada" : "Bloqueada";
-      debugPrint('- ${conquista.nome} ($status)');
-    }
-  }
-
-  void listarallConquistas() {
-    for (var conquista in conquistas) {
-      String status = conquista.desbloqueada ? "Desbloqueada" : "Bloqueada";
-      debugPrint('- ${conquista.nome} ($status)');
-    }
-  }
-
-  // Método para adicionar um amigo
-  void addFriend(Utilizador amigo) {
-    amigos.add(amigo);
-  }
-
-  // Método para remover um amigo
-  void removeFriend(Utilizador amigo) {
-    amigos.remove(amigo);
-  }
-
-  // Método para adicionar um pedido de amizade
-  void addFriendRequest(Utilizador amigo) {
-    pedidosAmizade.add(amigo);
-  }
-
-  // Método para remover um pedido de amizade
-  void removeFriendRequest(Utilizador amigo) {
-    pedidosAmizade.remove(amigo);
-  }
-
-  // Método para adicionar uma avaliação
-  void addAvaliation(Avaliation avaliacao) {
-    avaliacoes.add(avaliacao);
-    numAvaliacoes++;
-    mediaAvaliacoes = (mediaAvaliacoes * (numAvaliacoes - 1) + avaliacao.rating) / numAvaliacoes;
-  }
-
-  // Método para remover uma avaliação
-  void removeAvaliation(Avaliation avaliacao) {
-    avaliacoes.remove(avaliacao);
-    numAvaliacoes--;
-    if (numAvaliacoes > 0) {
-      mediaAvaliacoes = (mediaAvaliacoes * (numAvaliacoes + 1) - avaliacao.rating) / numAvaliacoes;
-    } else {
-      mediaAvaliacoes = 0.0;
-    }
-  }
-
+extension on (int, int) {
+  int compareTo((int, int) outro) => $1 != outro.$1 ? $1 - outro.$1 : $2 - outro.$2;
 }

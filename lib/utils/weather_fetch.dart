@@ -1,99 +1,49 @@
 import 'dart:convert';
+
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:geolocator/geolocator.dart';
-import 'package:geocoding/geocoding.dart';
 
+/// Current weather and whether it suits playing outdoors.
+typedef Tempo = ({String descricao, IconData icone, bool bomParaJogar});
+
+/// Weather from Open-Meteo, which needs no API key (free for non-commercial use).
 class WeatherFetch {
-  static const String apiKey = 'bc35b345b195561b94ded97bb766a4a1';
-
-  Future<String> getCityFromCoordinates(
-    double latitude,
-    double longitude,
-  ) async {
-    try {
-      // Usa o pacote geocoding para obter o nome da cidade
-      List<Placemark> placemarks = await placemarkFromCoordinates(latitude, longitude);
-      if (placemarks.isNotEmpty) {
-        return placemarks.first.locality ?? 'Cidade não encontrada';
-      } else {
-        return 'Cidade não encontrada';
-      }
-    } catch (e) {
-      return 'Erro ao obter cidade';
-    }
-  }
-
-  Future<Map<String, String>> fetchWeather(String city) async {
-    final url =
-        'https://api.openweathermap.org/data/2.5/weather?q=$city&units=metric&appid=$apiKey';
+  /// Null when the weather is not available: it is only a hint, not worth an error.
+  Future<Tempo?> fetchWeather(double latitude, double longitude) async {
+    // Two decimals (about 1 km) are enough for the weather and keep the exact place private
+    final url = Uri.https('api.open-meteo.com', '/v1/forecast', {
+      'latitude': latitude.toStringAsFixed(2),
+      'longitude': longitude.toStringAsFixed(2),
+      'current': 'temperature_2m,weather_code,wind_speed_10m',
+      'wind_speed_unit': 'ms',
+    });
 
     try {
-      final response = await http.get(Uri.parse(url));
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final weather = data['weather'][0]['description'];
-        final temp = data['main']['temp'];
-        final wind = data['wind']['speed'];
-
-        String weatherStatus =
-            '${temp.toStringAsFixed(0)}°C, ${weather[0].toUpperCase()}${weather.substring(1)}';
-        String weatherFeedback;
-
-        if ((temp > 0 && temp < 30) &&
-            (weather.contains('clear') || weather.contains('cloud')) &&
-            wind < 10) {
-          weatherFeedback = '✅ Está ótimo para jogar ao ar livre!';
-        } else {
-          weatherFeedback =
-              '⚠️ Hoje talvez seja melhor jogar num local coberto.';
-        }
-
-        return {
-          'weatherStatus': weatherStatus,
-          'weatherFeedback': weatherFeedback,
-          'city': city, // Inclua o nome da cidade
-        };
-      } else {
-        return {
-          'weatherStatus': 'Erro ao carregar tempo',
-          'weatherFeedback': '',
-        };
-      }
-    } catch (e) {
-      return {'weatherStatus': 'Erro de conexão', 'weatherFeedback': ''};
-    }
-  }
-
-  Future<Map<String, String>> getLocationAndFetchWeather() async {
-    try {
-      LocationPermission permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        return {
-          'weatherStatus': 'Permissão de localização negada.',
-          'weatherFeedback': '⚠️ Não foi possível obter a localização.',
-        };
-      }
-
-      Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
+      final response = await http.get(url);
+      if (response.statusCode != 200) return null;
+      final current = jsonDecode(response.body)['current'];
+      final temp = (current['temperature_2m'] as num).toDouble();
+      final wind = (current['wind_speed_10m'] as num).toDouble();
+      final code = current['weather_code'] as int;
+      final (texto, icone) = _descricao(code);
+      return (
+        descricao: '${temp.round()} °C, $texto',
+        icone: icone,
+        bomParaJogar: temp > 0 && temp < 30 && code <= 3 && wind < 10,
       );
-
-      String city = await getCityFromCoordinates(
-        position.latitude,
-        position.longitude,
-      );
-
-      return await fetchWeather(city);
-    } catch (e) {
-      return {
-        'weatherStatus': 'Erro ao obter localização.',
-        'weatherFeedback': '⚠️ Não foi possível determinar o clima.',
-      };
+    } catch (_) {
+      return null;
     }
   }
 
-  
+  /// WMO weather codes, grouped.
+  (String, IconData) _descricao(int code) => switch (code) {
+    0 => ('céu limpo', Icons.wb_sunny_outlined),
+    1 || 2 => ('pouco nublado', Icons.wb_cloudy_outlined),
+    3 => ('nublado', Icons.cloud_outlined),
+    45 || 48 => ('nevoeiro', Icons.foggy),
+    >= 71 && <= 77 || 85 || 86 => ('neve', Icons.ac_unit),
+    >= 95 => ('trovoada', Icons.thunderstorm_outlined),
+    _ => ('chuva', Icons.water_drop_outlined),
+  };
 }
