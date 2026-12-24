@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/user_provider.dart';
 import 'package:sports_link/models/jogador.dart';
-import 'package:sports_link/screens/home_page.dart';
-import 'package:sports_link/screens/home_page.dart';
 import 'package:sports_link/screens/list_amigos_page.dart';
+import 'package:sports_link/screens/login_page.dart';
 import 'package:sports_link/screens/main_page_1.dart';
+import 'package:sports_link/screens/minhas_reservas.dart';
 import 'package:sports_link/screens/partidas_jogador.dart';
 import 'package:sports_link/screens/perfil_page.dart';
 import 'package:sports_link/screens/settings_help.dart';
@@ -45,6 +45,13 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
               );
             }),
 
+            _buildMenuItem('Reservas', Icons.event, 'As minhas reservas', onTap: () {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) => const MinhasReservasPage()),
+              );
+            }),
+
             _buildMenuItem('Amigos', Icons.group, 'Amigos', onTap: () {
               Navigator.pushReplacement(
                 context,
@@ -73,11 +80,12 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                 MaterialPageRoute(builder: (context) => const SettingsHelpPage()),
               );
             }),
-            _buildMenuItem('Sair', Icons.logout, 'Sair', onTap: () {
-              // Adicione a lógica de logout aqui
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (context) => const HomePage()),
+            _buildMenuItem('Sair', Icons.logout, 'Sair', onTap: () async {
+              final navigator = Navigator.of(context);
+              await context.read<UserProvider>().logout();
+              navigator.pushAndRemoveUntil(
+                MaterialPageRoute(builder: (context) => const LoginPage()),
+                (_) => false,
               );
             }),
           ]);
@@ -109,7 +117,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                 onNotificationPressed(context);
               },
             ),
-            if (user!.notificacoes.isNotEmpty)
+            if (user != null && user.notificacoes.isNotEmpty)
               Positioned(
                 right: 8,
                 top: 8,

@@ -3,10 +3,47 @@ import 'package:sports_link/models/campo.dart';
 import 'package:sports_link/models/ponto.dart';
 import 'package:sports_link/models/reserva.dart';
 
+/// Opening hours and hourly price for one day of the week.
+class Disponibilidade {
+  final int diaSemana; // 1 is Sunday, 7 is Saturday
+  final String abertura; // HH:MM
+  final String fecho;
+  final double preco;
+
+  const Disponibilidade({
+    required this.diaSemana,
+    required this.abertura,
+    required this.fecho,
+    required this.preco,
+  });
+
+  factory Disponibilidade.fromJson(Map<String, dynamic> json) => Disponibilidade(
+        diaSemana: json['dia_semana'] as int,
+        abertura: json['hora_abertura'] as String,
+        fecho: json['hora_fecho'] as String,
+        preco: (json['preco'] as num).toDouble(),
+      );
+}
+
 class CampoPriv extends Campo {
+  static const _dias = [
+    'Domingo',
+    'Segunda-feira',
+    'Terça-feira',
+    'Quarta-feira',
+    'Quinta-feira',
+    'Sexta-feira',
+    'Sábado',
+  ];
+
   int idArrendador;
+
+  /// Lowest hourly price. Bookings use the price of the chosen hours.
   double preco;
+
+  /// Opening and closing time by day name, for display.
   Map<String, List<TimeOfDay>> diasFuncionamento;
+  final List<Disponibilidade> disponibilidades;
   Map<DateTime, List<Reserva>> reservas = {};
 
   CampoPriv({
@@ -15,6 +52,7 @@ class CampoPriv extends Campo {
     super.idPonto,
     super.idMapa,
     required super.nome,
+    super.endereco,
     super.comprimento,
     super.largura,
     super.ocupado,
@@ -23,68 +61,42 @@ class CampoPriv extends Campo {
     super.imagem,
     required this.preco,
     required this.diasFuncionamento,
+    this.disponibilidades = const [],
   }) : super(tipo: 'privado');
 
   factory CampoPriv.fromJson(Map<String, dynamic> json) {
-    // Parse dias funcionamento
-    Map<String, List<TimeOfDay>> parsedDias = {};
-    final diasJson = json['dias_funcionamento'] ?? json['DiasFuncionamento'];
-    if (diasJson != null && diasJson is Map<String, dynamic>) {
-      parsedDias = diasJson.map(
-        (key, value) => MapEntry(
-          key,
-          (value as List<dynamic>).map((time) {
-            if (time is String) {
-              final dateTime = DateTime.parse(time);
-              return TimeOfDay.fromDateTime(dateTime);
-            }
-            return const TimeOfDay(hour: 0, minute: 0);
-          }).toList(),
-        ),
-      );
+    final horarios = [
+      for (final item in json['disponibilidades'] as List<dynamic>? ?? [])
+        Disponibilidade.fromJson(item),
+    ];
+    final dias = <String, List<TimeOfDay>>{};
+    for (final h in horarios) {
+      final dia = _dias[h.diaSemana - 1];
+      dias[dia] = [dias[dia]?.first ?? _hora(h.abertura), _hora(h.fecho)];
     }
+    final precos = horarios.map((h) => h.preco).toList()..sort();
 
     return CampoPriv(
-      idArrendador: json['id_arrendador'] as int? ?? json['ID_Arrendador'] as int? ?? 0,
-      id: json['id'] as int? ?? json['ID'] as int,
-      idPonto: json['id_ponto'] as int? ?? json['ID_Ponto'] as int?,
-      idMapa: json['id_mapa'] as int? ?? json['ID_Mapa'] as int?,
-      nome: json['nome'] as String? ?? json['Nome'] as String? ?? '',
-      comprimento: (json['comprimento'] as num?)?.toDouble() ?? (json['Comprimento'] as num?)?.toDouble(),
-      largura: (json['largura'] as num?)?.toDouble() ?? (json['Largura'] as num?)?.toDouble(),
-      ocupado: json['ocupado'] as bool? ?? json['Ocupado'] as bool? ?? false,
-      descricao: json['descricao'] as String? ?? json['Descricao'] as String?,
-      ponto: json['ponto'] != null
-          ? Ponto.fromJson(json['ponto'])
-          : (json['Ponto'] != null ? Ponto.fromJson(json['Ponto']) : Ponto.defaultInstance()),
-      preco: (json['preco'] as num?)?.toDouble() ?? (json['Preco'] as num?)?.toDouble() ?? 0.0,
-      diasFuncionamento: parsedDias,
+      idArrendador: json['arrendador_id'] as int? ?? 0,
+      id: json['id'] as int,
+      nome: json['nome'] as String? ?? '',
+      endereco: json['endereco'] as String?,
+      comprimento: (json['comprimento'] as num?)?.toDouble(),
+      largura: (json['largura'] as num?)?.toDouble(),
+      ocupado: json['ocupado'] as bool? ?? false,
+      descricao: json['descricao'] as String?,
+      ponto: json['ponto'] != null ? Ponto.fromJson(json['ponto']) : Ponto.defaultInstance(),
+      preco: precos.isEmpty ? 0 : precos.first,
+      diasFuncionamento: dias,
+      disponibilidades: horarios,
     );
   }
 
-  @override
-  Map<String, dynamic> toJson() {
-    final base = super.toJson();
-    base['id_arrendador'] = idArrendador;
-    base['preco'] = preco;
-    base['dias_funcionamento'] = diasFuncionamento.map(
-      (key, value) => MapEntry(
-        key,
-        value.map((time) {
-          final now = DateTime.now();
-          final dateTime = DateTime(
-            now.year,
-            now.month,
-            now.day,
-            time.hour,
-            time.minute,
-          );
-          return dateTime.toIso8601String();
-        }).toList(),
-      ),
-    );
-    return base;
-  }
+  static TimeOfDay _hora(String hora) =>
+      TimeOfDay(hour: int.parse(hora.substring(0, 2)), minute: int.parse(hora.substring(3, 5)));
+
+  List<Disponibilidade> horariosDoDia(DateTime dia) =>
+      disponibilidades.where((h) => h.diaSemana == dia.weekday % 7 + 1).toList();
 
   @override
   String toString() {

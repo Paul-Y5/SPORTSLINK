@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/user_provider.dart';
+import 'package:sports_link/screens/login_page.dart';
 import 'package:sports_link/services/api_service.dart';
 
 class SettingsHelpPage extends StatelessWidget {
@@ -121,12 +122,17 @@ class SettingsHelpPage extends StatelessWidget {
                         ),
                         ElevatedButton(
                           onPressed: () async {
-                            // TODO: Implement account deletion via API
-                            final userProvider = Provider.of<UserProvider>(context, listen: false);
-                            await userProvider.logout();
-                            if (context.mounted) {
-                              Navigator.of(context).pop();
-                              Navigator.of(context).pushReplacementNamed('/');
+                            final navigator = Navigator.of(context);
+                            final messenger = ScaffoldMessenger.of(context);
+                            try {
+                              await context.read<UserProvider>().deleteAccount();
+                              navigator.pushAndRemoveUntil(
+                                MaterialPageRoute(builder: (_) => const LoginPage()),
+                                (_) => false,
+                              );
+                            } catch (e) {
+                              navigator.pop();
+                              messenger.showSnackBar(SnackBar(content: Text(mensagemDeErro(e))));
                             }
                           },
                           style: ElevatedButton.styleFrom(

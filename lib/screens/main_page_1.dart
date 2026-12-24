@@ -7,6 +7,7 @@ import 'package:sports_link/screens/add_campo.dart';
 import 'package:sports_link/screens/arr_campos_list.dart';
 import 'package:sports_link/screens/list_campos.dart';
 import 'package:sports_link/screens/list_partidas.dart';
+import 'package:sports_link/screens/minhas_reservas.dart';
 import 'package:sports_link/styles/carousel_bar.dart';
 import 'package:sports_link/styles/carouselbg.dart';
 import 'package:sports_link/utils/weather_fetch.dart';
@@ -150,6 +151,24 @@ class _MainPage1State extends State<MainPage1> {
                             ),
                           ),
                           const SizedBox(height: 10),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: MenuCard(
+                              icon: Icons.event,
+                              text: 'As Minhas Reservas',
+                              color: Colors.orange,
+                              fullWidth: true,
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const MinhasReservasPage(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 10),
                           if (currentUser is Jogador && (currentUser as Jogador).isArrendador) ...[
                             
                             Padding(
@@ -272,10 +291,11 @@ class _MainPage1State extends State<MainPage1> {
 
   Future<void> fetchWeatherData() async {
     final weatherData = await weatherService.getLocationAndFetchWeather();
+    if (!mounted) return;
     setState(() {
       weatherStatus = weatherData['weatherStatus'] ?? '';
       weatherFeedback = weatherData['weatherFeedback'] ?? '';
-      currentCity = weatherData['city'] ?? 'Cidade desconhecida';
+      currentCity = weatherData['city'] ?? 'Localização desconhecida';
     });
   }
 }

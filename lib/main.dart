@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/screens/main_page_1.dart';
 import 'package:sports_link/screens/login_page.dart';
@@ -6,7 +8,9 @@ import 'package:sports_link/controllers/user_provider.dart';
 import 'package:sports_link/controllers/partida_ativa_provider.dart';
 import 'package:sports_link/services/auth_service.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('pt_PT');
   runApp(
     MultiProvider(
       providers: [
@@ -26,6 +30,9 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'SPORTSLINK',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('pt', 'PT'),
+      supportedLocales: const [Locale('pt', 'PT')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         brightness: Brightness.dark,
         primaryColor: Colors.orange,

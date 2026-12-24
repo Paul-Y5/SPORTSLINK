@@ -1,3 +1,5 @@
+import 'package:sports_link/models/campo_priv.dart';
+import 'package:sports_link/models/campo_pub.dart';
 import 'package:sports_link/models/desportos.dart';
 import 'package:sports_link/models/partida.dart';
 import 'package:sports_link/models/ponto.dart';
@@ -37,25 +39,9 @@ class Campo {
     String? imagem,
   }) : imagem = imagem ?? 'img/icon_campo.jpg';
 
-  /// Create from backend JSON response
-  factory Campo.fromJson(Map<String, dynamic> json) {
-    return Campo(
-      id: json['id'] as int? ?? json['ID'] as int,
-      idPonto: json['id_ponto'] as int? ?? json['ID_Ponto'] as int?,
-      idMapa: json['id_mapa'] as int? ?? json['ID_Mapa'] as int?,
-      nome: json['nome'] as String? ?? json['Nome'] as String? ?? '',
-      endereco: json['endereco'] as String?,
-      comprimento: (json['comprimento'] as num?)?.toDouble() ?? (json['Comprimento'] as num?)?.toDouble(),
-      largura: (json['largura'] as num?)?.toDouble() ?? (json['Largura'] as num?)?.toDouble(),
-      ocupado: json['ocupado'] as bool? ?? json['Ocupado'] as bool? ?? false,
-      descricao: json['descricao'] as String? ?? json['Descricao'] as String?,
-      tipo: json['tipo'] as String? ?? 'publico',
-      ponto: json['ponto'] != null
-          ? Ponto.fromJson(json['ponto'])
-          : (json['Ponto'] != null ? Ponto.fromJson(json['Ponto']) : Ponto.defaultInstance()),
-      imagem: json['imagem'] as String? ?? json['Imagem'] as String? ?? 'img/icon_campo.jpg',
-    );
-  }
+  /// Create the right kind of field from the backend JSON response
+  factory Campo.fromJson(Map<String, dynamic> json) =>
+      json['tipo'] == 'privado' ? CampoPriv.fromJson(json) : CampoPub.fromJson(json);
 
   /// Convert to JSON for API requests
   Map<String, dynamic> toJson() {

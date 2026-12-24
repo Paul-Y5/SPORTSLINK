@@ -5,17 +5,16 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
 import 'package:sports_link/controllers/user_provider.dart';
-import 'package:sports_link/services/api_service.dart';
 
 import 'package:sports_link/models/campo.dart';
 import 'package:sports_link/models/campo_priv.dart';
 import 'package:sports_link/models/campo_pub.dart';
 import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/models/partida.dart';
+import 'package:sports_link/screens/minhas_reservas.dart';
 import 'package:sports_link/screens/page_reserva.dart';
 import 'package:sports_link/screens/partida_owner.dart';
 import 'package:sports_link/screens/partida_page.dart';
-import 'package:sports_link/screens/perfil_page.dart';
 import 'package:sports_link/styles/carouselbg.dart';
 import 'package:sports_link/styles/custom_appbar.dart';
 import 'package:sports_link/widgets/menu_card.dart';
@@ -331,8 +330,7 @@ class _CampoDetailsState extends State<CampoDetails> {
 
   String _getMetodosPagamento() {
     if (widget.campo is CampoPriv) {
-      // TODO: Fetch payment methods from API using arrendador ID
-      return 'Multibanco, MB Way'; // Placeholder
+      return 'Ainda não disponível na app';
     }
     return '';
   }
@@ -436,24 +434,22 @@ class _CampoDetailsState extends State<CampoDetails> {
     );
   }
 
-  void _scheduleReservation() {
+  Future<void> _scheduleReservation() async {
+    final reservado = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => PageReserva(campo: widget.campo as CampoPriv)),
+    );
+    if (reservado != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Reserva efetuada com sucesso!'),
+        backgroundColor: Colors.green,
+      ),
+    );
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder:
-            (context) =>
-                PageReserva(campo: widget.campo as CampoPriv, user: Provider.of<UserProvider>(context).user as Jogador),
-      ),
-    ).then((value) {
-      // Exibe a snackbar após retornar da página de reserva
-      // ignore: use_build_context_synchronously
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Reserva efetuada com sucesso!'),
-          backgroundColor: Colors.green,
-        ),
-      );
-    });
+      MaterialPageRoute(builder: (context) => const MinhasReservasPage()),
+    );
   }
 
   void _openArrendadorProfile() async {

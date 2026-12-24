@@ -52,8 +52,8 @@ class _ListCamposState extends State<ListCampos> {
   
   Future<void> _loadCampos() async {
     try {
-      final response = await _apiService.getCampos(tipo: widget.filtroTipo);
-      final List<dynamic> camposData = response['items'] ?? [];
+      final response = await _apiService.getCampos(tipo: widget.filtroTipo, perPage: 50);
+      final List<dynamic> camposData = response['campos'];
       setState(() {
         campos = camposData.map((json) => Campo.fromJson(json)).toList();
         camposFiltrados = campos;

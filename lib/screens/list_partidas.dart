@@ -32,7 +32,7 @@ class _ListPartidasState extends State<ListPartidas> {
   Future<void> _loadPartidas() async {
     try {
       final response = await _apiService.getPartidas();
-      final List<dynamic> partidasData = response['items'] ?? [];
+      final List<dynamic> partidasData = response['partidas'];
       setState(() {
         partidasPublicasDisponiveis = partidasData
             .map((json) => Partida.fromJson(json))

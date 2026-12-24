@@ -31,7 +31,7 @@ class CampoPub extends Campo {
       ocupado: json['ocupado'] as bool? ?? (json['Ocupado'] == 1),
       descricao: json['descricao'] as String? ?? json['Descricao'] as String?,
       imagem: json['imagem'] as String? ?? json['Imagem'] as String?,
-      entidadePublicaResp: json['entidade_publica_resp'] as String? ?? json['Entidade_publica_resp'] as String? ?? '',
+      entidadePublicaResp: json['entidade_responsavel'] as String? ?? '',
       ponto: json['ponto'] != null
           ? Ponto.fromJson(json['ponto'])
           : (json['Ponto'] != null ? Ponto.fromJson(json['Ponto']) : Ponto.defaultInstance()),

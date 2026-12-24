@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:sports_link/data/my_user.dart';
 import 'package:sports_link/models/campo.dart';
 import 'package:sports_link/models/campo_pub.dart';
 import 'package:sports_link/models/campo_priv.dart';
@@ -35,7 +34,7 @@ class CardCampo extends StatelessWidget {
               'Localização: ${campo.ponto.latitude.toStringAsFixed(4)}, ${campo.ponto.longitude.toStringAsFixed(4)}',
               style: const TextStyle(
                 fontSize: 14,
-                color: Colors.black54,
+                color: Colors.white70,
               ),
             ),
             if (campo is CampoPub)
@@ -43,15 +42,15 @@ class CardCampo extends StatelessWidget {
                 'Entidade: ${(campo as CampoPub).entidadePublicaResp}',
                 style: const TextStyle(
                   fontSize: 14,
-                  color: Colors.black54,
+                  color: Colors.white70,
                 ),
               )
             else if (campo is CampoPriv)
               Text(
-                'Proprietário: ${getMyUser((campo as CampoPriv).idArrendador).nome}',
+                'Desde ${(campo as CampoPriv).preco.toStringAsFixed(2)}€/h',
                 style: const TextStyle(
                   fontSize: 14,
-                  color: Colors.black54,
+                  color: Colors.white70,
                 ),
               ),
           ],
