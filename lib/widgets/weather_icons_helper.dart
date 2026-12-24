@@ -4,19 +4,16 @@ import 'package:flutter/material.dart';
 IconData getWeatherIcon(String weatherStatus) {
   // Mapeamento de palavras-chave para ícones
   final Map<String, IconData> weatherIcons = {
-    'partly cloudy': WeatherIcons.day_cloudy,
-    'fog': WeatherIcons.fog,
-    'mist': WeatherIcons.fog,
-    'haze': WeatherIcons.fog,
-    'smoke': WeatherIcons.fog,
-    'cloud': WeatherIcons.cloud,
-    'rain': WeatherIcons.rain,
-    'snow': WeatherIcons.snow,
-    'thunderstorm': WeatherIcons.thunderstorm,
+    'pouco nublado': WeatherIcons.day_cloudy,
+    'nublado': WeatherIcons.cloud,
+    'nevoeiro': WeatherIcons.fog,
+    'chuva': WeatherIcons.rain,
+    'neve': WeatherIcons.snow,
+    'trovoada': WeatherIcons.thunderstorm,
   };
 
   // Verifica se o clima é "clear" e retorna o ícone apropriado (dia/noite)
-  if (weatherStatus.toLowerCase().contains('clear')) {
+  if (weatherStatus.toLowerCase().contains('limpo')) {
     return _getClearWeatherIcon();
   }
 
