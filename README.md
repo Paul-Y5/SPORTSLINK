@@ -10,12 +10,13 @@ Flutter mobile app for sports field booking and match scheduling.
 ### Prerequisites
 - Flutter SDK 3.x
 - Android Studio / Xcode
-- Running backend API (see [sportslink-backend](../sportslink-backend/))
+- A running SPORTSLINK backend API (kept in a separate private repository)
 
 ### Installation
 
 ```bash
-cd sportslink-mobile
+git clone https://github.com/Paul-Y5/SPORTSLINK.git
+cd SPORTSLINK
 
 # Get dependencies
 flutter pub get
@@ -45,8 +46,17 @@ The five areas of the bottom bar, and what opens from them:
 | Reservas | Upcoming, past and cancelled bookings |
 | Perfil | Level, friends, profile form, settings |
 
-The structure of the code is in
-[FRONTEND_ARCHITECTURE.md](../docs/FRONTEND_ARCHITECTURE.md).
+## Code structure
+
+| Folder in `lib/` | Contents |
+|------------------|----------|
+| `controllers/` | Shared state: session, position, current tab |
+| `models/` | What the API returns |
+| `screens/` | One file per screen |
+| `services/` | API requests and tokens |
+| `styles/` | Colours, shapes and sizes |
+| `utils/` | Dates, prices, free hours, weather |
+| `widgets/` | Cards, map, form, and the loading, empty and error states |
 
 ## Testing
 
