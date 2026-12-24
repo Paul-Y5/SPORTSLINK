@@ -24,48 +24,29 @@ flutter pub get
 flutter run
 ```
 
-### Configure API URL
+### API address
 
-Edit `lib/services/api_service.dart`:
-```dart
-static const String baseUrl = 'http://10.0.2.2:8000';  // Android emulator
-// static const String baseUrl = 'http://localhost:8000';  // iOS simulator
-// static const String baseUrl = 'https://your-api.railway.app';  // Production
+Set when building or running; the default is in `lib/config.dart`.
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000   # Android emulator
+flutter run --dart-define=API_BASE_URL=https://api.example.com
 ```
 
-## Architecture
+## Screens
 
-```
-lib/
-├── main.dart              # App entry point
-├── controllers/           # State management
-│   └── user_provider.dart
-├── models/                # Data models
-├── screens/               # UI screens
-│   ├── login_page.dart
-│   ├── home_page.dart
-│   └── ...
-└── services/              # API communication
-    ├── api_service.dart   # HTTP client
-    └── auth_service.dart  # JWT management
-```
+The five areas of the bottom bar, and what opens from them:
 
-## 🔐 Authentication
+| Area | What it does |
+|------|--------------|
+| Início | Next booking or match, open matches, weather at the user's position |
+| Campos | List and map of fields, search, field details, booking, adding a public field |
+| Partidas | Open matches and the user's own; create, join and leave |
+| Reservas | Upcoming, past and cancelled bookings |
+| Perfil | Level, friends, profile form, settings |
 
-The app uses JWT tokens stored securely:
-- Access token (15 min expiry)
-- Refresh token (7 days expiry)
-- Auto-refresh on expiry
-
-## 📱 Screens
-
-| Screen | Description |
-|--------|-------------|
-| `LoginPage` | Login/Register with tabs |
-| `HomePage` | Main dashboard |
-| `FieldsPage` | Browse sports fields |
-| `MatchesPage` | View and join matches |
-| `ProfilePage` | User settings |
+The structure of the code is in
+[FRONTEND_ARCHITECTURE.md](../docs/FRONTEND_ARCHITECTURE.md).
 
 ## Testing
 
