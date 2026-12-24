@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sports_link/screens/home_page.dart';
+import 'package:sports_link/screens/main_page_1.dart';
+import 'package:sports_link/screens/login_page.dart';
 import 'package:sports_link/controllers/user_provider.dart';
 import 'package:sports_link/controllers/partida_ativa_provider.dart';
+import 'package:sports_link/services/auth_service.dart';
 
 void main() {
   runApp(
@@ -22,15 +24,80 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      title: 'SPORTSLINK',
       debugShowCheckedModeBanner: false,
-      initialRoute: '/home',
-      routes: {
-        '/home': (context) => HomePage(),
-      },
-      home: Scaffold(
-        body: const HomePage(),
-        backgroundColor: Colors.black,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        primaryColor: Colors.orange,
+        scaffoldBackgroundColor: Colors.black,
+        colorScheme: ColorScheme.dark(
+          primary: Colors.orange,
+          secondary: Colors.orange,
+          surface: Colors.black,
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          iconTheme: IconThemeData(color: Colors.orange),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange,
+            foregroundColor: Colors.black,
+          ),
+        ),
+        useMaterial3: false,
       ),
+      home: const AuthWrapper(),
     );
+  }
+}
+
+/// Widget que verifica autenticação e redireciona
+class AuthWrapper extends StatefulWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  State<AuthWrapper> createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuth();
+  }
+
+  Future<void> _checkAuth() async {
+    final authService = AuthService();
+    
+    if (authService.isAuthenticated()) {
+      // Carregar dados do utilizador
+      await context.read<UserProvider>().checkAuth();
+    }
+    
+    setState(() => _isLoading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(
+          child: CircularProgressIndicator(color: Colors.orange),
+        ),
+      );
+    }
+
+    final userProvider = context.watch<UserProvider>();
+    
+    if (userProvider.isLoggedIn && userProvider.userId != null) {
+      return MainPage1(id: userProvider.userId!);
+    } else {
+      return const LoginPage();
+    }
   }
 }

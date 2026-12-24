@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
-import 'package:sports_link/data/mock_data.dart';
 import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/controllers/user_provider.dart';
 import 'package:sports_link/screens/perfil_page.dart';
+import 'package:sports_link/services/api_service.dart';
 import 'package:sports_link/styles/carouselbg.dart';
 import 'package:sports_link/styles/custom_appbar.dart';
 
@@ -17,6 +17,31 @@ class ListAmigosPage extends StatefulWidget {
 
 class _ListAmigosPageState extends State<ListAmigosPage> {
   final GlobalKey notificationButtonKey = GlobalKey();
+  final ApiService _apiService = ApiService();
+  
+  List<Jogador> amigos = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAmigos();
+  }
+  
+  Future<void> _loadAmigos() async {
+    try {
+      final amigosData = await _apiService.getAmigos();
+      setState(() {
+        amigos = amigosData.map((json) => Jogador.fromJson(json)).toList();
+        isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Erro ao carregar amigos: $e');
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
 
   void _adicionarAmigo(BuildContext context) {
     final TextEditingController idController = TextEditingController();
@@ -54,13 +79,9 @@ class _ListAmigosPageState extends State<ListAmigosPage> {
               child: const Text('Cancelar', style: TextStyle(color: Colors.red)),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 final idText = idController.text;
                 if (idText.isNotEmpty) {
-                  final currentUser =
-                      Provider.of<UserProvider>(context, listen: false).user as Jogador;
-
-                  // Tenta converter para int
                   final int? idInt = int.tryParse(idText);
 
                   if (idInt == null) {
@@ -70,23 +91,25 @@ class _ListAmigosPageState extends State<ListAmigosPage> {
                     return;
                   }
 
-                  // Busca o amigo
-                  final novoAmigo = mockUsers.values.firstWhere(
-                    (user) => user.id == idInt,
-                    orElse: () => throw Exception('Amigo não encontrado'),
-                  );
-
-                  setState(() {
-                    currentUser.amigos.add(novoAmigo);
-                  });
-
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Amigo com ID $idInt foi adicionado!'),
-                    ),
-                  );
-
-                  Navigator.of(context).pop();
+                  try {
+                    await _apiService.addAmigo(idInt);
+                    await _loadAmigos(); // Reload friends list
+                    
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Amigo com ID $idInt foi adicionado!'),
+                        ),
+                      );
+                      Navigator.of(context).pop();
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Erro ao adicionar amigo: $e')),
+                      );
+                    }
+                  }
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -103,8 +126,7 @@ class _ListAmigosPageState extends State<ListAmigosPage> {
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = Provider.of<UserProvider>(context).user as Jogador;
-    final amigos = currentUser.amigos;
+    final currentUser = Provider.of<UserProvider>(context).user;
 
     return Scaffold(
       extendBody: true,
@@ -113,11 +135,13 @@ class _ListAmigosPageState extends State<ListAmigosPage> {
       appBar: CustomAppBar(
         notificationButtonKey: notificationButtonKey,
         onNotificationPressed: (context) {
-         dpd.showNotificationDropdown(
-            context,
-            notificationButtonKey,
-            currentUser,
-          );
+          if (currentUser != null) {
+            dpd.showNotificationDropdown(
+              context,
+              notificationButtonKey,
+              currentUser,
+            );
+          }
         },
         onMenuPressed: (context, items) {
           dpd.toggleDropdownOverlay(context, items);
@@ -127,64 +151,68 @@ class _ListAmigosPageState extends State<ListAmigosPage> {
         children: [
           const Carouselbg(),
           Padding(
-            padding: const EdgeInsets.only(top: 80), // espaço para a appbar custom
-            child: amigos.isEmpty
+            padding: const EdgeInsets.only(top: 80),
+            child: isLoading
                 ? const Center(
-                    child: Text(
-                      'Ainda não tens amigos.',
-                      style: TextStyle(fontSize: 16, color: Colors.orange),
-                    ),
+                    child: CircularProgressIndicator(color: Colors.orange),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: amigos.length,
-                    itemBuilder: (context, index) {
-                      final amigo = amigos[index];
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 8),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                : amigos.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'Ainda não tens amigos.',
+                          style: TextStyle(fontSize: 16, color: Colors.orange),
                         ),
-                        elevation: 4,
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundImage: AssetImage(
-                                amigo.urlIMG ?? 'assets/default_image.png'),
-                            radius: 25,
-                          ),
-                          title: Text(
-                            amigo.nome,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: amigos.length,
+                        itemBuilder: (context, index) {
+                          final amigo = amigos[index];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                          ),
-                          subtitle: Text('Nível: ${amigo.id}'),
-                          trailing: ElevatedButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      PerfilPage(user: amigo as Jogador,),
+                            elevation: 4,
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundImage: AssetImage(
+                                    amigo.fotoUrl ?? 'assets/default_image.png'),
+                                radius: 25,
+                              ),
+                              title: Text(
+                                amigo.nome,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
                                 ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              subtitle: Text('Nível: ${amigo.nivel ?? 1}'),
+                              trailing: ElevatedButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          PerfilPage(user: amigo),
+                                    ),
+                                  );
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.orange,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Ver Perfil',
+                                  style: TextStyle(color: Colors.black),
+                                ),
                               ),
                             ),
-                            child: const Text(
-                              'Ver Perfil',
-                              style: TextStyle(color: Colors.black),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                          );
+                        },
+                      ),
           ),
         ],
       ),
@@ -196,3 +224,4 @@ class _ListAmigosPageState extends State<ListAmigosPage> {
     );
   }
 }
+

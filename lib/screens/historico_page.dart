@@ -13,10 +13,9 @@ class HistoricoPage extends StatelessWidget {
     // Obter o usuário atual
     final currentUser = Provider.of<UserProvider>(context).user as Jogador;
 
-    // Filtrar partidas finalizadas e canceladas do usuário
+    // Filtrar partidas finalizadas do usuário
     final historicoPartidas = currentUser.partidas.where((partida) {
-      return partida.estado == EstadoPartida.terminada ||
-          partida.estado == EstadoPartida.cancelada;
+      return partida.estado == EstadoPartida.finalizada;
     }).toList();
 
     return Scaffold(
@@ -54,7 +53,7 @@ class HistoricoPage extends StatelessWidget {
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(12),
                         title: Text(
-                          partida.campo.nome,
+                          partida.campo?.nome ?? 'Campo Desconhecido',
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -72,14 +71,14 @@ class HistoricoPage extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              'Estado: ${partida.estado == EstadoPartida.terminada ? "Finalizada" : "Cancelada"}',
+                              'Estado: ${partida.estado == EstadoPartida.finalizada ? "Finalizada" : "Cancelada"}',
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
                                 color: Colors.red,
                               ),
                             ),
-                            if (partida.estado == EstadoPartida.terminada)
+                            if (partida.estado == EstadoPartida.finalizada)
                               Text(
                                 'Resultado: ${partida.resultado ?? "N/A"}',
                                 style: const TextStyle(

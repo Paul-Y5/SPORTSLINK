@@ -1,45 +1,46 @@
+/// Geographic point model for field locations.
+/// 
+/// Compatible with backend API response format.
 class Ponto {
-  int id;
-  int idMapa;
-  double latitude;
-  double longitude;
+  final int id;
+  final double latitude;
+  final double longitude;
 
   Ponto({
     required this.id,
-    required this.idMapa,
     required this.latitude,
     required this.longitude,
   });
 
-    static Ponto defaultInstance() {
-      return Ponto(
-        id: 0,
-        idMapa: 0,
-        latitude: 0.0,
-        longitude: 0.0,
-      );
-    }
-
-  factory Ponto.fromJson(Map<String, dynamic> json) {
+  /// Create default instance (for fallback)
+  static Ponto defaultInstance() {
     return Ponto(
-      id: json['ID'] as int,
-      idMapa: json['ID_Mapa'] as int,
-      latitude: (json['Latitude'] as num).toDouble(),
-      longitude: (json['Longitude'] as num).toDouble(),
+      id: 0,
+      latitude: 0.0,
+      longitude: 0.0,
     );
   }
 
+  /// Create from backend JSON response
+  factory Ponto.fromJson(Map<String, dynamic> json) {
+    return Ponto(
+      id: json['id'] as int? ?? 0,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+
+  /// Convert to JSON for API requests
   Map<String, dynamic> toJson() {
     return {
-      'ID': id,
-      'ID_Mapa': idMapa,
-      'Latitude': latitude,
-      'Longitude': longitude,
+      'id': id,
+      'latitude': latitude,
+      'longitude': longitude,
     };
   }
 
   @override
   String toString() {
-    return 'Ponto{id: $id, id_Mapa: $idMapa, latitude: $latitude, longitude: $longitude}';
+    return 'Ponto{id: $id, latitude: $latitude, longitude: $longitude}';
   }
 }

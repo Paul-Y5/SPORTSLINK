@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sports_link/data/mock_data.dart';
-import 'package:sports_link/models/utilizador.dart';
+import 'package:sports_link/controllers/user_provider.dart';
+import 'package:sports_link/services/api_service.dart';
 
 class SettingsHelpPage extends StatelessWidget {
   const SettingsHelpPage({super.key});
@@ -120,13 +120,14 @@ class SettingsHelpPage extends StatelessWidget {
                           child: const Text('Cancelar'),
                         ),
                         ElevatedButton(
-                          onPressed: () {
-                            // Supondo que você tem acesso ao usuário atual via Provider
-                            final currentUser = Provider.of<Utilizador>(context, listen: false);
-                            mockUsers.removeWhere((key, user) => user.id == currentUser.id);
-                            // Lógica para logout
-                            Navigator.of(context).pop();
-                            Navigator.of(context).pushReplacementNamed('/home');
+                          onPressed: () async {
+                            // TODO: Implement account deletion via API
+                            final userProvider = Provider.of<UserProvider>(context, listen: false);
+                            await userProvider.logout();
+                            if (context.mounted) {
+                              Navigator.of(context).pop();
+                              Navigator.of(context).pushReplacementNamed('/');
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.red,

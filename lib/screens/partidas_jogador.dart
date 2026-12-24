@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
 import 'package:sports_link/controllers/user_provider.dart';
-import 'package:sports_link/models/campo.dart';
-import 'package:sports_link/models/campo_priv.dart';
 import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/models/partida.dart';
 import 'package:sports_link/models/utilizador.dart';
@@ -111,7 +109,7 @@ class _ListaPartidasPageState extends State<ListaPartidasPage> {
         return Card(
           margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
           child: ListTile(
-            title: Text('Partida ${partida.id} - ${partida.campo.nome}'),
+            title: Text('Partida ${partida.id} - ${partida.campo?.nome ?? "Campo"}'),
             subtitle: Text(
               '${partida.data.toLocal()} - ${partida.hora.format(context)}',
             ),
@@ -129,17 +127,13 @@ class _ListaPartidasPageState extends State<ListaPartidasPage> {
   // Função para obter o ícone de acordo com o estado da partida
   IconData _getEstadoIcon(EstadoPartida estado) {
     switch (estado) {
-      case EstadoPartida.agendada:
-        return Icons.schedule;
       case EstadoPartida.aguardando:
         return Icons.people;
-      case EstadoPartida.emAndamento:
+      case EstadoPartida.andamento:
         return Icons.sports;
-      case EstadoPartida.terminada:
+      case EstadoPartida.finalizada:
         return Icons.check_circle;
-      case EstadoPartida.cancelada:
-        return Icons.cancel;
-      }
+    }
   }
 
   // Função para navegar para os detalhes da partida
@@ -178,7 +172,7 @@ class _PartidaDetalhesPageState extends State<PartidaDetalhesPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Campo: ${widget.partida.campo.nome}',
+                'Campo: ${widget.partida.campo?.nome ?? "Campo"}',
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
@@ -190,8 +184,7 @@ class _PartidaDetalhesPageState extends State<PartidaDetalhesPage> {
                 style: const TextStyle(fontSize: 16),
               ),
               const Spacer(),
-              if (widget.partida.estado != EstadoPartida.cancelada &&
-                  widget.partida.estado != EstadoPartida.terminada)
+              if (widget.partida.estado != EstadoPartida.finalizada)
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -200,27 +193,18 @@ class _PartidaDetalhesPageState extends State<PartidaDetalhesPage> {
                     ),
                     onPressed: () {
                       setState(() {
-                        (Provider.of<UserProvider>(context, listen: false)
-                            .user as Jogador).partidas
-                            .removeWhere((partida) => partida.id == widget.partida.id);
-                        Campo campo = widget.partida.campo;
-                        if (campo is CampoPriv) {
-                          campo.reservas.removeWhere(
-                            (reserva, _) => reserva == widget.partida.data,
-                          );
-                        }
-                        widget.partida.estado = EstadoPartida.cancelada;
+                         // Temporary: Logic disabled as API does not support cancellation state
+                         // Consider calling leaving logic instead?
+                         ScaffoldMessenger.of(context).showSnackBar(
+                           const SnackBar(
+                             content: Text('Cancelamento temporariamente indisponível.'),
+                               backgroundColor: Colors.grey,
+                           ),
+                         );
                       });
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Reserva cancelada com sucesso!'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                      Navigator.pop(context); // Volta à lista após cancelar, se quiseres
                     },
                     child: const Text(
-                      'Cancelar Reserva',
+                      'Cancelar Partida',
                       style: TextStyle(color: Colors.white),
                     ),
                   ),

@@ -167,7 +167,10 @@ class LoginPageState extends State<LoginPage> {
       final result = verificarLogin(email, password, userId: userIdBuffer);
       if (result == LoginResult.success) {
         final user = mockUsers[int.parse(userIdBuffer.toString())]!;
-        Provider.of<UserProvider>(context, listen: false).setUser(user);
+        if (user is Jogador) {
+          Provider.of<UserProvider>(context, listen: false).setUser(user);
+          user.isOnline = true;
+        }
         
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -176,9 +179,6 @@ class LoginPageState extends State<LoginPage> {
             duration: Duration(seconds: 2),
           ),
         );
-
-        (user as Jogador).isOnline = true;
-        user.lastLogin = DateTime.now();
 
         Future.delayed(const Duration(seconds: 2), () {
           if (!mounted) return;
@@ -702,15 +702,13 @@ class RegisterValidate {
       id: newId,
       nome: name,
       email: email,
-      numTele: int.tryParse(digits) ?? 0,
-      password: password,
+      numTele: digits,
       nacionalidade: nacionalidade,
-      idade: DateTime.now().year - anoNascimento,
+      dataNascimento: DateTime(anoNascimento, 1, 1),
       isInPartida: false,
       isOnline: false,
       descricao: '',
-      utilizador: name,
-      createDate: DateTime.now(),
+      createdAt: DateTime.now(),
       nivel: 1,
     );
 

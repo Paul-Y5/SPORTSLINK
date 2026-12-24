@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sports_link/models/desportos.dart';
-import 'package:sports_link/utils/location_service.dart'; // Import da classe utilitária
+import 'package:sports_link/utils/location_service.dart';
 import 'package:sports_link/models/ponto.dart';
 import 'package:sports_link/styles/carouselbg.dart';
 import 'package:sports_link/models/campo_pub.dart';
-import 'package:sports_link/data/mock_data.dart';
+import 'package:sports_link/services/api_service.dart';
 import 'package:sports_link/utils/abrir_mapa.dart';
 
 class AddCampo extends StatefulWidget {
@@ -63,11 +63,10 @@ class _AddCampoState extends State<AddCampo> {
     }
   }
 
-  void _adicionarCampo() {
+  Future<void> _adicionarCampo() async {
     // Criar um novo ponto com latitude e longitude fornecidos
     final novoPonto = Ponto(
       id: DateTime.now().millisecondsSinceEpoch, // Gerar um ID único
-      idMapa: 0, // Exemplo de ID do mapa
       latitude: double.tryParse(latitudeController.text) ?? 0.0,
       longitude: double.tryParse(longitudeController.text) ?? 0.0,
     );
@@ -81,39 +80,53 @@ class _AddCampoState extends State<AddCampo> {
       descricao: campoDescriptionController.text,
       ocupado: false,
       idPonto: novoPonto.id,
-      idMapa: 0,
       comprimento: double.tryParse(comprimentoController.text) ?? 0.0,
       largura: double.tryParse(larguraController.text) ?? 0.0,
     )..setDesportos(desportosSelecionados);
 
-    // Adicionar o campo ao array de campos públicos
-    setState(() {
-      mockCampos.add(novoCampo);
-    });
+    // Enviar campo para a API
+    try {
+      final apiService = ApiService();
+      await apiService.createCampo(
+        nome: novoCampo.nome,
+        latitude: novoPonto.latitude,
+        longitude: novoPonto.longitude,
+        tipo: 'publico',
+        endereco: null,
+        comprimento: novoCampo.comprimento,
+        largura: novoCampo.largura,
+        descricao: novoCampo.descricao,
+        entidadeResponsavel: novoCampo.entidadePublicaResp,
+      );
 
-    // Mostrar popup de confirmação
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Campo Adicionado'),
-          content: const Text('O campo será confirmado e adicionado à lista de campos públicos.'),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(); // Fechar o popup
-                Navigator.of(context).pop(); // Voltar para a página anterior
-              },
-              child: const Text('OK'),
-            ),
-          ],
+      // Mostrar popup de confirmação
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              title: const Text('Campo Adicionado'),
+              content: const Text('O campo foi adicionado à lista de campos públicos.'),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('OK'),
+                ),
+              ],
+            );
+          },
         );
-      },
-    );
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Campo adicionado com sucesso!')),
-    );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao adicionar campo: $e')),
+        );
+      }
+    }
   }
 
   @override

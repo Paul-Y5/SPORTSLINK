@@ -27,7 +27,7 @@ class PartidaCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    partida.campo.nome,
+                    partida.campo?.nome ?? 'Campo',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -35,7 +35,7 @@ class PartidaCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (partida.estado == EstadoPartida.emAndamento)
+                if (partida.estado == EstadoPartida.andamento)
                   const BlinkingDot(), // Bolinha vermelha intermitente
               ],
             ),
@@ -53,7 +53,7 @@ class PartidaCard extends StatelessWidget {
 
             // Estado da partida
             Text(
-              'Estado: ${partida.estado == EstadoPartida.aguardando ? "Aguardando Jogadores" : partida.estado == EstadoPartida.emAndamento ? "Em Andamento" : "Cancelada"}',
+              'Estado: ${partida.estado == EstadoPartida.aguardando ? "Aguardando Jogadores" : partida.estado == EstadoPartida.andamento ? "Em Andamento" : "Cancelada"}',
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
@@ -71,7 +71,7 @@ class PartidaCard extends StatelessWidget {
                   color: Colors.black,
                 ),
               )
-            else if (partida.estado == EstadoPartida.emAndamento)
+            else if (partida.estado == EstadoPartida.andamento)
               TempoPartidaWidget(
                 duracao: partida.duracao?.toInt(),
                 inicio: DateTime(

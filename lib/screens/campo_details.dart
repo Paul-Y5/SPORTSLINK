@@ -4,9 +4,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
-import 'package:sports_link/data/mock_data.dart';
 import 'package:sports_link/controllers/user_provider.dart';
-import 'package:sports_link/models/arrendador.dart';
+import 'package:sports_link/services/api_service.dart';
+
 import 'package:sports_link/models/campo.dart';
 import 'package:sports_link/models/campo_priv.dart';
 import 'package:sports_link/models/campo_pub.dart';
@@ -281,23 +281,15 @@ class _CampoDetailsState extends State<CampoDetails> {
                                               crossAxisAlignment: CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  'Cliente: ${_getNomeCliente(reserva.idCliente)}',
+                                                  'Cliente: ${_getNomeCliente(reserva.jogadorId)}',
                                                   style: const TextStyle(fontSize: 16),
                                                 ),
                                                 Text(
-                                                  'Hora de Início: ${reserva.horaInicio}',
+                                                  'Hora: ${reserva.horaInicio} - ${reserva.horaFim}',
                                                   style: const TextStyle(fontSize: 16),
                                                 ),
                                                 Text(
-                                                  'Duração: ${reserva.tempoDuracao} horas',
-                                                  style: const TextStyle(fontSize: 16),
-                                                ),
-                                                Text(
-                                                  'Estado: ${reserva.estado}',
-                                                  style: const TextStyle(fontSize: 16),
-                                                ),
-                                                Text(
-                                                  'Método de Pagamento: ${reserva.pagamento}',
+                                                  'Estado: ${reserva.estado.name}',
                                                   style: const TextStyle(fontSize: 16),
                                                 ),
                                               ],
@@ -331,24 +323,16 @@ class _CampoDetailsState extends State<CampoDetails> {
 
   String _getNomeArrendador() {
     if (widget.campo is CampoPriv) {
-      final idArrendador = (widget.campo as CampoPriv).idArrendador;
-      for (var arrendador in mockUsers.values) {
-        if (arrendador.id == idArrendador) {
-          return arrendador.nome;
-        }
-      }
+      // TODO: Fetch arrendador name from API using (widget.campo as CampoPriv).idArrendador
+      return 'Arrendador'; // Placeholder - requires API call to get user by ID
     }
     return 'Entidade Pública';
   }
 
   String _getMetodosPagamento() {
     if (widget.campo is CampoPriv) {
-      final idArrendador = (widget.campo as CampoPriv).idArrendador;
-      for (var user in mockUsers.values) {
-        if (user is Arrendador && user.id == idArrendador) {
-          return user.metodosPagamento.values.join(', ');
-        }
-      }
+      // TODO: Fetch payment methods from API using arrendador ID
+      return 'Multibanco, MB Way'; // Placeholder
     }
     return '';
   }
@@ -472,16 +456,12 @@ class _CampoDetailsState extends State<CampoDetails> {
     });
   }
 
-  void _openArrendadorProfile() {
+  void _openArrendadorProfile() async {
     if (widget.campo is CampoPriv) {
       final idArrendador = (widget.campo as CampoPriv).idArrendador;
-      final arrendador =
-          mockUsers.values.firstWhere((a) => a.id == idArrendador)
-              as Arrendador;
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => PerfilPage(user: arrendador)),
+      // TODO: Fetch arrendador profile from API
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Perfil do arrendador ID: $idArrendador')),
       );
     }
   }
@@ -675,20 +655,20 @@ class _CampoDetailsState extends State<CampoDetails> {
       if (checked) {
         resultado = '0-0';
       }
-      campoSelecionado.ocupado = true; // Atualizar o estado do campo para ocupado
       campoSelecionado.partidaEmCurso = true; // Atualizar o estado da partida
+      campoSelecionado.ocupado = true;
+      final now = DateTime.now();
       campoSelecionado.partida = Partida(
-        id: DateTime.now().millisecondsSinceEpoch,
+        id: now.millisecondsSinceEpoch,
+        campoId: campoSelecionado.id,
+        dataHora: now,
         resultado: resultado,
         campo: campoSelecionado,
-        duracao: duracaoController,
-        data: DateTime.now(),
-        hora: TimeOfDay.now(),
+        duracao: duracaoController.toInt(),
         estado: EstadoPartida.aguardando,
-        jogadores: [Provider.of<UserProvider>(context, listen: false).user as Jogador],
+        jogadores: [Provider.of<UserProvider>(context, listen: false).user!],
         tipo: TipoPartida.publica,
-        numeroJogadoresMaximo: maxJogadores,
-        numeroJogadoresMinimo: minJogadores,
+        maxJogadores: maxJogadores,
       );
     });
 
@@ -715,12 +695,8 @@ class _CampoDetailsState extends State<CampoDetails> {
   }
 
   String _getNomeCliente(int idCliente) {
-    for (var user in mockUsers.values) {
-      if (user.id == idCliente) {
-        return user.nome;
-      }
-    }
-    return 'Cliente desconhecido';
+    // TODO: Fetch client name from API using idCliente
+    return 'Cliente #$idCliente';
   }
 
   Widget _buildInformacoesCampoPub(CampoPub campoPub) {
@@ -756,11 +732,11 @@ class _CampoDetailsState extends State<CampoDetails> {
   Widget _buildBotaoCampoPub(CampoPub campoPub) {
   final temPartida = campoPub.partida != null;
   final estadoAguardando = temPartida && campoPub.partida!.estado == EstadoPartida.aguardando;
-  final estadoEmAndamento = temPartida && campoPub.partida!.estado == EstadoPartida.emAndamento;
+  final estadoEmAndamento = temPartida && campoPub.partida!.estado == EstadoPartida.andamento;
   final jogadoresMaximosAtingidos = temPartida &&
-      campoPub.partida!.jogadores != null &&
-      campoPub.partida!.numeroJogadoresMaximo != null &&
-      campoPub.partida!.jogadores!.length >= campoPub.partida!.numeroJogadoresMaximo!;
+      
+      
+      (campoPub.partida!.jogadores?.length ?? 0) >= campoPub.partida!.maxJogadores;
 
   return Center(
     child: SizedBox(
@@ -770,7 +746,7 @@ class _CampoDetailsState extends State<CampoDetails> {
           if (estadoAguardando || (estadoEmAndamento && !jogadoresMaximosAtingidos)) {
             // Redirecionar para a página da partida existente
             campoPub.partida!.jogadores!.add(Provider.of<UserProvider>(context, listen: false).user as Jogador);
-            (Provider.of<UserProvider>(context, listen: false).user! as Jogador).partidas.add(campoPub.partida!);
+            Provider.of<UserProvider>(context, listen: false).user!.partidas.add(campoPub.partida!);
 
             // SNACKBAR: Entrou na partida
             ScaffoldMessenger.of(context).showSnackBar(
@@ -850,14 +826,10 @@ String _getEstadoPartida(CampoPub campoPub) {
     switch (campoPub.partida!.estado) {
       case EstadoPartida.aguardando:
         return 'Aguardando jogadores';
-      case EstadoPartida.emAndamento:
+      case EstadoPartida.andamento:
         return 'Em andamento';
-      case EstadoPartida.terminada:
+      case EstadoPartida.finalizada:
         return 'Finalizada';
-      case EstadoPartida.cancelada:
-        return 'Cancelada';
-      default:
-        return 'Estado desconhecido';
     }
   }
   return 'Estado não disponível';

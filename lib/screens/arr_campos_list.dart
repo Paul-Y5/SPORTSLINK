@@ -3,10 +3,11 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
-import 'package:sports_link/data/mock_data.dart';
-import 'package:sports_link/models/arrendador.dart';
+import 'package:sports_link/services/api_service.dart';
+
 import 'package:sports_link/models/campo_priv.dart';
 import 'package:sports_link/models/desportos.dart';
+import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/models/ponto.dart';
 import 'package:sports_link/screens/campo_details.dart';
 import 'package:sports_link/controllers/user_provider.dart';
@@ -63,8 +64,8 @@ class _ArrCamposListState extends State<ArrCamposList> {
     // Obter o utilizador atual do Provider
     final currentUser = Provider.of<UserProvider>(context).user;
 
-    // Verificar se o utilizador é um arrendador
-    if (currentUser is! Arrendador) {
+    // Verificar se o utilizador é um jogador com perfil de arrendador
+    if (currentUser is! Jogador || !currentUser.isArrendador) {
       return Scaffold(
         appBar: AppBar(title: const Text('Meus Campos')),
         body: const Center(
@@ -74,7 +75,7 @@ class _ArrCamposListState extends State<ArrCamposList> {
     }
 
     // Filtrar os campos associados ao arrendador
-    final List<CampoPriv> camposAssociados = currentUser.camposPrivados;
+    final List<CampoPriv> camposAssociados = currentUser.perfilArrendador!.camposPrivados;
 
     return Scaffold(
       extendBody: true,
@@ -344,9 +345,8 @@ class _ArrCamposListState extends State<ArrCamposList> {
                                     setState(() {
                                       pontoSelecionado = Ponto(
                                         id: DateTime.timestamp().millisecondsSinceEpoch,
-                                        idMapa: 0,
-                                        latitude: selectedLocation!.latitude,
-                                        longitude: selectedLocation!.longitude,
+                                        latitude: ponto.latitude,
+                                        longitude: ponto.longitude,
                                       );
                                     });
                                   }
@@ -565,7 +565,6 @@ class _ArrCamposListState extends State<ArrCamposList> {
                             latitude: pontoSelecionado!.latitude,
                             longitude: pontoSelecionado!.longitude,
                             id: id,
-                            idMapa: 0,
                           );
 
                           final novoCampo = CampoPriv(
@@ -584,20 +583,19 @@ class _ArrCamposListState extends State<ArrCamposList> {
                                 ).user!.id,
                             ponto: ponto,
                             idPonto: ponto.id,
-                            idMapa: 0,
-                            ocupado: false,
                           )..setDesportos(desportosSelecionados);
 
                           final userProvider = Provider.of<UserProvider>(
                             context,
                             listen: false,
                           );
-                          if (userProvider.user is Arrendador) {
-                            (userProvider.user as Arrendador).camposPrivados
-                                .add(novoCampo);
+                          final user = userProvider.user;
+                          if (user is Jogador && user.isArrendador) {
+                            user.perfilArrendador!.adicionarCampoPrivado(novoCampo);
                           }
 
-                          mockCampos.add(novoCampo);
+                          // TODO: Create campo via API
+                          // await ApiService().createCampo(...)
 
                           Navigator.pop(context);
 
@@ -749,7 +747,7 @@ class _ArrCamposListState extends State<ArrCamposList> {
                 ElevatedButton(
                   onPressed: () {
                     // Salvar alterações
-                    campo.nome = nomeController.text;
+                    // campo.nome = nomeController.text; // nome is final, cannot be changed
                     campo.preco =
                         double.tryParse(precoController.text) ?? campo.preco;
                     campo.diasFuncionamento = horarios;

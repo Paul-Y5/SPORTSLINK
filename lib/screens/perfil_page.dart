@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:sports_link/models/arrendador.dart';
-import 'package:sports_link/models/desportos.dart';
 import 'package:sports_link/models/jogador.dart';
+
+import 'package:sports_link/models/desportos.dart';
 import 'package:sports_link/models/utilizador.dart';
 import 'package:sports_link/screens/historico_page.dart';
 import 'package:sports_link/screens/pagina_conquistas.dart';
@@ -196,13 +196,26 @@ class _PerfilPageState extends State<PerfilPage> {
     if (user is Jogador) {
       return Column(
         children: [
-          Text(
-            'Nível: ${user.nivel.toInt()}',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Nível: ${user.nivel.toInt()}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '(${user.xp} XP)',
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Padding(
@@ -210,33 +223,11 @@ class _PerfilPageState extends State<PerfilPage> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: LinearProgressIndicator(
-                value: user.nivel % 1,
+                value: user.progressToNextLevel,
                 backgroundColor: Colors.grey[300],
                 color: Colors.orange,
                 minHeight: 10,
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: () {
-              setState(() {
-                // Simula o aumento do progresso
-                user.nivel += 0.4; // Incrementa o progresso
-                if (user.nivel >= user.nivel.toInt() + 1) {
-                  user.nivel = user.nivel.toInt() + 1.0; // Atualiza o nível
-                }
-              });
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            child: const Text(
-              'Ganhar Progresso',
-              style: TextStyle(color: Colors.black),
             ),
           ),
         ],
@@ -266,16 +257,16 @@ class _PerfilPageState extends State<PerfilPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (user is Jogador) ...[
-                  _DetailText(title: 'Idade', value: '${user.idade} anos'),
+                  _DetailText(title: 'Idade', value: '${user.idade ?? 0} anos'),
                   const SizedBox(height: 6),
                   _DetailText(
                     title: 'Peso',
-                    value: '${user.peso.toStringAsFixed(1)} Kg',
+                    value: '${user.peso?.toStringAsFixed(1) ?? "N/A"} Kg',
                   ),
                   const SizedBox(height: 6),
                   _DetailText(
                     title: 'Altura',
-                    value: '${user.altura.toStringAsFixed(2)} m',
+                    value: '${user.altura?.toStringAsFixed(2) ?? "N/A"} m',
                   ),
                   const SizedBox(height: 6),
                   _DetailText(
@@ -283,16 +274,16 @@ class _PerfilPageState extends State<PerfilPage> {
                     value: user.desportos.map((d) => d.nome).join(', '),
                   ),
                 ],
-                if (user is Arrendador) ...[
+                if (user is Jogador && user.isArrendador) ...[
                   const SizedBox(height: 6),
                   _DetailText(
                     title: 'Número de Campos',
-                    value: user.camposPrivados.length.toString(),
+                    value: user.perfilArrendador!.camposPrivados.length.toString(),
                   ),
                   const SizedBox(height: 6),
                   _DetailText(
                     title: 'Campos Associados',
-                    value: user.camposPrivados
+                    value: user.perfilArrendador!.camposPrivados
                         .map((campo) => campo.nome)
                         .join(', '),
                   ),
@@ -323,7 +314,7 @@ class _PerfilPageState extends State<PerfilPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    (user as Jogador).descricao,
+                    (user as Jogador).descricao ?? "Sem descrição.",
                     style: const TextStyle(
                       fontSize: 16,
                       color: Colors.black,

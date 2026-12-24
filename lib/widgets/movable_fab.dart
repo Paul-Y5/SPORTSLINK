@@ -28,7 +28,7 @@ class _MovableFabState extends State<MovableFab> {
         : [];
     Partida? partidaAtual;
     try {
-      partidaAtual = partidas.firstWhere((p) => p.estado == EstadoPartida.emAndamento);
+      partidaAtual = partidas.firstWhere((p) => p.estado == EstadoPartida.andamento);
     } catch (_) {
       partidaAtual = null;
     }
@@ -58,7 +58,7 @@ class _MovableFabState extends State<MovableFab> {
                 : [];
             Partida? partidaAtual;
             try {
-              partidaAtual = partidas.firstWhere((p) => p.estado == EstadoPartida.emAndamento);
+              partidaAtual = partidas.firstWhere((p) => p.estado == EstadoPartida.andamento);
             } catch (_) {
               partidaAtual = null;
             }

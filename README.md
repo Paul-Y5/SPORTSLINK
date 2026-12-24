@@ -1,26 +1,92 @@
-# sports_link
+# 📱 SPORTSLINK Mobile
 
-APP-SportsLink by PAULO&RAFA
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter)](https://flutter.dev/)
+[![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart)](https://dart.dev/)
 
-This project is a starting point for a Flutter application.
+Flutter mobile app for sports field booking and match scheduling.
 
-A few resources to get you started if this is your first Flutter project:
+## Getting Started
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### Prerequisites
+- Flutter SDK 3.x
+- Android Studio / Xcode
+- Running backend API (see [sportslink-backend](../sportslink-backend/))
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### Installation
 
-Libraries:
-intl_phone_number_input: ^0.7.4
-http: ^1.3.0
-geolocator: ^13.0.4
-geocoding: ^3.0.0
-weather_icons: ^3.0.0
-flutter_map: ^8.1.1
+```bash
+cd sportslink-mobile
 
-APIs:
-https://restcountries.com/v3.1/all
-https://openweathermap.org/api
+# Get dependencies
+flutter pub get
+
+# Run app
+flutter run
+```
+
+### Configure API URL
+
+Edit `lib/services/api_service.dart`:
+```dart
+static const String baseUrl = 'http://10.0.2.2:8000';  // Android emulator
+// static const String baseUrl = 'http://localhost:8000';  // iOS simulator
+// static const String baseUrl = 'https://your-api.railway.app';  // Production
+```
+
+## Architecture
+
+```
+lib/
+├── main.dart              # App entry point
+├── controllers/           # State management
+│   └── user_provider.dart
+├── models/                # Data models
+├── screens/               # UI screens
+│   ├── login_page.dart
+│   ├── home_page.dart
+│   └── ...
+└── services/              # API communication
+    ├── api_service.dart   # HTTP client
+    └── auth_service.dart  # JWT management
+```
+
+## 🔐 Authentication
+
+The app uses JWT tokens stored securely:
+- Access token (15 min expiry)
+- Refresh token (7 days expiry)
+- Auto-refresh on expiry
+
+## 📱 Screens
+
+| Screen | Description |
+|--------|-------------|
+| `LoginPage` | Login/Register with tabs |
+| `HomePage` | Main dashboard |
+| `FieldsPage` | Browse sports fields |
+| `MatchesPage` | View and join matches |
+| `ProfilePage` | User settings |
+
+## Testing
+
+```bash
+# Run all tests
+flutter test
+
+# With coverage
+flutter test --coverage
+```
+
+## Build
+
+```bash
+# Android APK
+flutter build apk --release
+
+# iOS
+flutter build ios --release
+```
+
+## License
+
+MIT © Paulo Cunha, Rafael Ferreira, Diogo Duarte and Tomás Hilário

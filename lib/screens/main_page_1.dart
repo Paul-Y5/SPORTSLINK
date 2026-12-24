@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:sports_link/data/my_user.dart';
-import 'package:sports_link/models/arrendador.dart';
+import 'package:provider/provider.dart';
+import 'package:sports_link/controllers/user_provider.dart';
+import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/models/utilizador.dart';
 import 'package:sports_link/screens/add_campo.dart';
 import 'package:sports_link/screens/arr_campos_list.dart';
@@ -13,7 +14,6 @@ import 'package:sports_link/widgets/weather_info.dart';
 import 'package:sports_link/styles/custom_appbar.dart';
 import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
 import 'package:sports_link/widgets/menu_card.dart';
-
 import 'package:sports_link/widgets/movable_fab.dart';
 
 class MainPage1 extends StatefulWidget {
@@ -25,7 +25,6 @@ class MainPage1 extends StatefulWidget {
 }
 
 class _MainPage1State extends State<MainPage1> {
-  late Utilizador currentUser;
   bool isDropdownOpen = false;
   String weatherStatus = '';
   String weatherFeedback = '';
@@ -36,7 +35,6 @@ class _MainPage1State extends State<MainPage1> {
   @override
   void initState() {
     super.initState();
-    currentUser = getMyUser(widget.id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       fetchWeatherData();
     });
@@ -44,6 +42,19 @@ class _MainPage1State extends State<MainPage1> {
 
   @override
   Widget build(BuildContext context) {
+    final userProvider = context.watch<UserProvider>();
+    final Utilizador? currentUser = userProvider.user;
+    
+    // Show loading or error if user not loaded
+    if (currentUser == null) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(
+          child: CircularProgressIndicator(color: Colors.orange),
+        ),
+      );
+    }
+    
     return Scaffold(
       extendBody: true,
       extendBodyBehindAppBar: true,
@@ -139,7 +150,8 @@ class _MainPage1State extends State<MainPage1> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          if (currentUser is Arrendador) ...[
+                          if (currentUser is Jogador && (currentUser as Jogador).isArrendador) ...[
+                            
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,

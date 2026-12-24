@@ -12,4 +12,12 @@ class Conquista {
   void desbloquear() {
     desbloqueada = true;
   }
+
+  factory Conquista.fromJson(Map<String, dynamic> json) {
+    return Conquista(
+      nome: json['nome'] as String,
+      descricao: json['descricao'] as String,
+      desbloqueada: json['unlocked_at'] != null,
+    );
+  }
 }

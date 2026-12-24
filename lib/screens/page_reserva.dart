@@ -1,11 +1,11 @@
 import 'dart:math';
+import 'package:sports_link/models/jogador.dart';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:sports_link/data/my_user.dart';
-import 'package:sports_link/models/arrendador.dart';
-import 'package:sports_link/models/jogador.dart';
+
 import 'package:sports_link/models/partida.dart';
 import 'package:sports_link/models/reserva.dart';
 import 'package:sports_link/screens/main_page_1.dart';
@@ -235,7 +235,8 @@ class PageReservaState extends State<PageReserva> {
 
   @override
   Widget build(BuildContext context) {
-    final arrendador = getMyUser(widget.campo.idArrendador) as Arrendador;
+    final user = getMyUser(widget.campo.idArrendador);
+    final arrendador = user is Jogador && user.isArrendador ? user : null;
     return Scaffold(
       extendBody: true,
       extendBodyBehindAppBar: true,
@@ -304,8 +305,8 @@ class PageReservaState extends State<PageReserva> {
                         ),
                       ),
                     const SizedBox(height: 20),
-                    if (arrendador.metodosPagamento.isNotEmpty)
-                      _buildDropdownPagamento(arrendador),
+                    if (arrendador?.perfilArrendador?.metodosPagamento.isNotEmpty == true)
+                      _buildDropdownPagamento(arrendador!),
                     ElevatedButton(
                       onPressed: () => _showAvailableTimes(context),
                       style: ElevatedButton.styleFrom(
@@ -502,7 +503,7 @@ class PageReservaState extends State<PageReserva> {
                                         )
                                       else if (metodoPagamentoSelecionado == 'Transferencia Bancaria')
                                         Text(
-                                          'Transferência Bancária para o IBAN: ${arrendador.iban}',
+                                          'Transferência Bancária para o IBAN: ${arrendador?.perfilArrendador?.iban ?? "N/A"}',
                                           style: const TextStyle(fontSize: 12, color: Colors.grey),
                                         ),
                                     ],
@@ -563,14 +564,13 @@ class PageReservaState extends State<PageReserva> {
                                       // Finaliza a reserva e atualiza map de reservas
                                       final reserva = Reserva(
                                         id: Random().nextInt(1000000),
-                                        idCampo: widget.campo.id,
-                                        idCliente: widget.user.id,
-                                        idArrendador: widget.campo.idArrendador,
+                                        campoId: widget.campo.id,
+                                        jogadorId: widget.user.id,
                                         data: dataFormatted,
                                         horaInicio: selectedStartTime!.format(context),
-                                        tempoDuracao: numeroHorasReserva!.toString(),
-                                        estado: "Confirmada",
-                                        pagamento: metodoPagamentoSelecionado!,
+                                        horaFim: selectedEndTime!.format(context),
+                                        estado: EstadoReserva.confirmada,
+                                        totalPagamento: double.tryParse(total) ?? 0.0,
                                       );
 
                                       if (widget.campo.reservas.containsKey(dataFormatted)) {
@@ -584,20 +584,28 @@ class PageReservaState extends State<PageReserva> {
                                         'dd/MM/yyyy',
                                       );
                                       final parseddata = formatter.parse(data);
+                                      // Combine date and time
+                                      final dataHora = DateTime(
+                                        parseddata.year,
+                                        parseddata.month,
+                                        parseddata.day,
+                                        selectedStartTime!.hour,
+                                        selectedStartTime!.minute,
+                                      );
 
                                       //Utilizaddor cria partida no estado reservado
                                       (widget.user as Jogador).partidas.add(
                                         Partida(
                                             id: Random().nextInt(1000000),
-                                            data: parseddata,
-                                            hora: selectedStartTime!,
+                                            campoId: widget.campo.id,
+                                            dataHora: dataHora,
                                             campo: widget.campo,
-                                            estado: EstadoPartida.agendada,
+                                            estado: EstadoPartida.aguardando,
                                             tipo: TipoPartida.privada),
                                       );
 
                                       // Adiciona uma notificação ao arrendador
-                                      final arrendador = getMyUser(widget.campo.idArrendador) as Arrendador;
+                                      final arrendador = getMyUser(widget.campo.idArrendador) ;
                                       arrendador.notificacoes.add(
                                         'Reserva confirmada para ${widget.campo.nome} em $data, $horario. Total: $total€',
                                       );
@@ -719,7 +727,18 @@ class PageReservaState extends State<PageReserva> {
             // Conta quantos slots estão ocupados
             int reservasCount = 0;
             for (var reserva in reservasDoDia) {
-              final duracaoHoras = int.tryParse(reserva.tempoDuracao) ?? 1;
+              // Calculate duration from start/end strings e.g. "14:00"
+              int duracaoHoras = 1;
+              try {
+                final startParts = reserva.horaInicio.split(':');
+                final endParts = reserva.horaFim.split(':');
+                final startH = int.parse(startParts[0]);
+                final endH = int.parse(endParts[0]);
+                duracaoHoras = endH - startH;
+                if (duracaoHoras < 1) duracaoHoras = 1;
+              } catch (e) {
+                duracaoHoras = 1;
+              }
               reservasCount += duracaoHoras;
             }
 
@@ -776,7 +795,18 @@ class PageReservaState extends State<PageReserva> {
             // Conta quantos slots estão ocupados
             int reservasCount = 0;
             for (var reserva in reservasDoDia) {
-              final duracaoHoras = int.tryParse(reserva.tempoDuracao) ?? 1;
+              // Calculate duration from start/end strings e.g. "14:00"
+              int duracaoHoras = 1;
+              try {
+                final startParts = reserva.horaInicio.split(':');
+                final endParts = reserva.horaFim.split(':');
+                final startH = int.parse(startParts[0]);
+                final endH = int.parse(endParts[0]);
+                duracaoHoras = endH - startH;
+                if (duracaoHoras < 1) duracaoHoras = 1;
+              } catch (e) {
+                duracaoHoras = 1;
+              }
               reservasCount += duracaoHoras;
             }
 
@@ -861,7 +891,7 @@ class PageReservaState extends State<PageReserva> {
     );
   }
 
-  Widget _buildDropdownPagamento(Arrendador arrendador) {
+  Widget _buildDropdownPagamento(Jogador arrendador) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -882,7 +912,7 @@ class PageReservaState extends State<PageReserva> {
           ),
           isExpanded: true,
           dropdownColor: Colors.black,
-          items: arrendador.metodosPagamento.entries.map((entry) {
+          items: arrendador.perfilArrendador!.metodosPagamento.entries.map((entry) {
             return DropdownMenuItem<String>(
               value: entry.key,
               child: Container(
@@ -930,9 +960,16 @@ List<TimeOfDay> getHorariosReservados(DateTime data, CampoPriv campo) {
       hour: int.parse(reserva.horaInicio.split(":")[0]),
       minute: int.parse(reserva.horaInicio.split(":")[1]),
     );
-    final duracaoHoras = int.tryParse(reserva.tempoDuracao) ?? 1;
+    final horaFim = TimeOfDay(
+      hour: int.parse(reserva.horaFim.split(":")[0]),
+      minute: int.parse(reserva.horaFim.split(":")[1]),
+    );
+    // Calculate duration from horaInicio to horaFim
+    final inicioMinutos = horaInicio.hour * 60 + horaInicio.minute;
+    final fimMinutos = horaFim.hour * 60 + horaFim.minute;
+    final duracaoMinutos = fimMinutos - inicioMinutos;
 
-    for (int i = 0; i < duracaoHoras * 60; i += 15) {
+    for (int i = 0; i < duracaoMinutos; i += 15) {
       final horaBloqueada = TimeOfDay(
         hour: (horaInicio.hour + (horaInicio.minute + i) ~/ 60) % 24,
         minute: (horaInicio.minute + i) % 60,

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sports_link/data/mock_data.dart';
 import 'package:sports_link/models/msg.dart';
 import 'package:sports_link/models/partida.dart';
 import 'package:sports_link/models/jogador.dart';
@@ -65,9 +64,12 @@ class _PartidaPageState extends State<PartidaPage> {
             if (tempoRestante.isNegative) {
               _timer?.cancel();
 
-              if (widget.partida.jogadores!.length < widget.partida.numeroJogadoresMinimo!) {
-                widget.partida.setEstado(EstadoPartida.cancelada);
-                mockPartidas.removeWhere((p) => p.id == widget.partida.id);
+              if (widget.partida.jogadores!.length < 2) { // Assume min 2
+                // widget.partida.setEstado(EstadoPartida.finalizada); // No cancelada
+                widget.partida.estado = EstadoPartida.finalizada; // Set to finalized as 'Cancelled'
+                widget.partida.resultado = "Partida Cancelada";
+                
+                // TODO: Backend already manages partida state via API
 
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -90,7 +92,7 @@ class _PartidaPageState extends State<PartidaPage> {
                 });
               } else {
                 setState(() {
-                  widget.partida.estado = EstadoPartida.emAndamento;
+                  widget.partida.estado = EstadoPartida.andamento;
                 });
 
                 if (mounted) {
@@ -262,7 +264,7 @@ class _PartidaPageState extends State<PartidaPage> {
                               child: ListTile(
                                 leading: CircleAvatar(
                                   backgroundImage: AssetImage(
-                                    jogador.urlIMG ?? 'assets/default_image.png',
+                                    jogador.fotoUrl ?? 'assets/default_image.png',
                                   ),
                                   radius: 20,
                                 ),
@@ -333,7 +335,7 @@ class _PartidaPageState extends State<PartidaPage> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  campo.nome,
+                                  campo?.nome ?? 'Campo',
                                   style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.bold,
@@ -341,7 +343,7 @@ class _PartidaPageState extends State<PartidaPage> {
                                   ),
                                 ),
                               ),
-                              if (partida.estado == EstadoPartida.emAndamento)
+                              if (partida.estado == EstadoPartida.andamento)
                                 const BlinkingDot(),
                             ],
                           ),
@@ -351,7 +353,7 @@ class _PartidaPageState extends State<PartidaPage> {
                             leading: const Icon(Icons.people_alt_outlined, color: Colors.orange),
                             title: Text('Jogadores', style: labelStyle),
                             subtitle: Text(
-                              '${partida.jogadores?.length ?? 0} / ${partida.numeroJogadoresMaximo ?? '∞'}',
+                              '${partida.jogadores?.length ?? 0} / ${partida.maxJogadores}',
                               style: infoStyle,
                             ),
                           ),
@@ -398,7 +400,7 @@ class _PartidaPageState extends State<PartidaPage> {
                             'Estado: ${_getEstadoPartida(partida)}',
                             style: TextStyle(
                               fontSize: 16,
-                              color: partida.estado == EstadoPartida.cancelada ? Colors.red : Colors.black,
+                              color: partida.estado == EstadoPartida.finalizada && partida.resultado == "Cancelada" ? Colors.red : Colors.black,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -416,20 +418,20 @@ class _PartidaPageState extends State<PartidaPage> {
                                 ),
                               ],
                             )
-                          else if (partida.estado == EstadoPartida.emAndamento)
+                          else if (partida.estado == EstadoPartida.andamento)
                             TempoPartidaWidget(
                               duracao: partida.duracao?.toInt(),
                               inicio: DateTime(
-                                partida.data.year,
-                                partida.data.month,
-                                partida.data.day,
-                                partida.hora.hour,
-                                partida.hora.minute,
+                                partida.dataHora.year,
+                                partida.dataHora.month,
+                                partida.dataHora.day,
+                                partida.dataHora.hour,
+                                partida.dataHora.minute,
                               ),
                             )
                           else
                             const Text(
-                              'Partida cancelada.',
+                              'Partida finalizada/cancelada.',
                               style: TextStyle(
                                 fontSize: 16,
                                 color: Colors.red,
@@ -473,7 +475,7 @@ class _PartidaPageState extends State<PartidaPage> {
                                         title: Text(mensagem.remetente.nome),
                                         leading: CircleAvatar(
                                           backgroundImage: AssetImage(
-                                            mensagem.remetente.urlIMG ?? 'assets/default_image.png',
+                                            mensagem.remetente.fotoUrl ?? 'assets/default_image.png',
                                           ),
                                           radius: 20,
                                         ),
@@ -525,7 +527,7 @@ class _PartidaPageState extends State<PartidaPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!isUserJoined && partida.jogadores!.length < (partida.numeroJogadoresMaximo ?? 100))
+                        if (!isUserJoined && partida.jogadores!.length < (partida.maxJogadores))
                           ElevatedButton(
                             onPressed: () {
                               setState(() {
@@ -534,7 +536,7 @@ class _PartidaPageState extends State<PartidaPage> {
                                 currentUser.partidas.add(partida);
                                 isUserJoined = true;
                               });
-                              Provider.of<UserProvider>(context, listen: false).setUser(currentUser);
+                              // Provider.of<UserProvider>(context, listen: false).setUser(currentUser); // Removed
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('${currentUser.nome} entrou na partida!'), backgroundColor: Colors.green),
                               );
@@ -555,13 +557,13 @@ class _PartidaPageState extends State<PartidaPage> {
                           )
                         else if (isUserJoined)
                           ElevatedButton(
-                            onPressed: partida.jogadores!.length < (partida.numeroJogadoresMaximo ?? 100)
+                            onPressed: partida.jogadores!.length < (partida.maxJogadores)
                                 ? () {
                                     _showInviteFriendsPopup();
                                   }
                                 : null,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: partida.jogadores!.length < (partida.numeroJogadoresMaximo ?? 100)
+                              backgroundColor: partida.jogadores!.length < (partida.maxJogadores)
                                   ? Colors.orange
                                   : Colors.grey,
                               foregroundColor: Colors.black,
@@ -592,14 +594,10 @@ class _PartidaPageState extends State<PartidaPage> {
     switch (partida.estado) {
       case EstadoPartida.aguardando:
         return 'Aguardando';
-      case EstadoPartida.emAndamento:
+      case EstadoPartida.andamento:
         return 'Em andamento';
-      case EstadoPartida.terminada:
+      case EstadoPartida.finalizada:
         return 'Finalizada';
-      case EstadoPartida.cancelada:
-        return 'Cancelada';
-      default:
-        return 'Desconhecido';
     }
   }
 }

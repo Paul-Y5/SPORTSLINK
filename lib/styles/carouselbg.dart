@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
@@ -18,20 +19,28 @@ class CarouselbgState extends State<Carouselbg> {
   ];
 
   int _currentIndex = 0;
+  Timer? _timer;
 
   void _startAutoPlay() {
-    Future.delayed(const Duration(seconds: 5), () {
-      setState(() {
-        _currentIndex = (_currentIndex + 1) % imagePaths.length;
-      });
-      _startAutoPlay(); // continua o ciclo
+    _timer = Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (mounted) {
+        setState(() {
+          _currentIndex = (_currentIndex + 1) % imagePaths.length;
+        });
+      }
     });
   }
 
   @override
   void initState() {
     super.initState();
-    _startAutoPlay(); // Inicia o autoplay quando o widget for carregado
+    _startAutoPlay();
+  }
+  
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   @override

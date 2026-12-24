@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sports_link/models/campo.dart';
 import 'package:sports_link/models/campo_priv.dart'; // CampoPriv
@@ -74,7 +75,16 @@ class _MapViewState extends State<MapView> {
                     size: 30,
                   ),
                 ),
-                ...widget.campos.map((campo) {
+              ],
+            ),
+            MarkerClusterLayerWidget(
+              options: MarkerClusterLayerOptions(
+                maxClusterRadius: 45,
+                size: const Size(40, 40),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.all(50),
+                maxZoom: 15,
+                markers: widget.campos.map((campo) {
                   return Marker(
                     point: LatLng(campo.ponto.latitude, campo.ponto.longitude),
                     width: 60,
@@ -92,8 +102,22 @@ class _MapViewState extends State<MapView> {
                       ),
                     ),
                   );
-                }),
-              ],
+                }).toList(),
+                builder: (context, markers) {
+                  return Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.blue,
+                    ),
+                    child: Center(
+                      child: Text(
+                        markers.length.toString(),
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
             if (selectedCampo != null)
               MarkerLayer(

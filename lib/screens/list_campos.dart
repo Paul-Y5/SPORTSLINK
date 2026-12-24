@@ -6,8 +6,8 @@ import 'package:sports_link/models/campo_priv.dart';
 import 'package:sports_link/screens/campo_details.dart';
 import 'package:sports_link/styles/carouselbg.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:sports_link/data/mock_data.dart';
 import 'package:sports_link/models/campo.dart';
+import 'package:sports_link/services/api_service.dart';
 import 'package:sports_link/styles/custom_appbar.dart';
 import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
 import 'package:sports_link/widgets/map_view.dart' as map_view;
@@ -27,8 +27,10 @@ class ListCampos extends StatefulWidget {
 class _ListCamposState extends State<ListCampos> {
   bool isDropdownOpen = false;
   final GlobalKey notificationButtonKey = GlobalKey();
+  final ApiService _apiService = ApiService();
 
-  final List<Campo> campos = mockCampos;
+  List<Campo> campos = [];
+  bool isLoading = true;
   final TextEditingController searchController = TextEditingController();
 
   bool isAscending = true;
@@ -44,7 +46,25 @@ class _ListCamposState extends State<ListCampos> {
   void initState() {
     super.initState();
     _getCurrentLocation();
-    camposFiltrados = campos; // Inicializa com todos os campos
+    _loadCampos();
+    camposFiltrados = [];
+  }
+  
+  Future<void> _loadCampos() async {
+    try {
+      final response = await _apiService.getCampos(tipo: widget.filtroTipo);
+      final List<dynamic> camposData = response['items'] ?? [];
+      setState(() {
+        campos = camposData.map((json) => Campo.fromJson(json)).toList();
+        camposFiltrados = campos;
+        isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('Erro ao carregar campos: $e');
+      setState(() {
+        isLoading = false;
+      });
+    }
   }
 
   Future<void> _getCurrentLocation() async {

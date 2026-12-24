@@ -1,16 +1,19 @@
-import 'package:flutter/material.dart';
 import 'package:sports_link/models/avaliation.dart';
 import 'package:sports_link/models/conquista.dart';
 import 'package:sports_link/models/desportos.dart';
 import 'package:sports_link/models/partida.dart';
+import 'package:sports_link/models/perfil_arrendador.dart';
 import 'package:sports_link/models/utilizador.dart';
 
+/// Player model extending Utilizador, compatible with backend API.
+/// Can optionally also be an Arrendador via perfilArrendador.
 class Jogador extends Utilizador {
-  // Atributos específicos do Jogador
-  int idade;
-  double altura = 0.0;
-  double peso = 0.0;
-  String descricao;
+  DateTime? dataNascimento;
+  String? descricao;
+  double? peso;
+  double? altura;
+  double nivel;
+  int xp;
 
   List<Desportos> desportos = [];
   List<Utilizador> amigos = [];
@@ -23,60 +26,141 @@ class Jogador extends Utilizador {
   bool isOnline = false;
 
   List<Partida> partidas = [];
-  final List<Conquista> conquistas = [];
+  List<Conquista> conquistas = [];
+  
+  /// Perfil de Arrendador (composição) - null se não for arrendador
+  PerfilArrendador? perfilArrendador;
+
+  /// Check if this Jogador is also an Arrendador
+  bool get isArrendador => perfilArrendador != null;
+
+  /// Calculate age from birth date
+  int? get idade {
+    if (dataNascimento == null) return null;
+    final now = DateTime.now();
+    int age = now.year - dataNascimento!.year;
+    if (now.month < dataNascimento!.month ||
+        (now.month == dataNascimento!.month && now.day < dataNascimento!.day)) {
+      age--;
+    }
+    return age;
+  }
 
   Jogador({
     required super.id,
     required super.nome,
     required super.email,
-    required super.numTele,
-    required super.password,
-    required super.nacionalidade,
-    required this.idade, required this.isInPartida,
-    required this.isOnline,
-    required this.descricao, required super.utilizador, required super.createDate, required super.nivel,
+    super.numTele,
+    super.nacionalidade,
+    super.fotoUrl,
+    super.isActive,
+    super.createdAt,
+    this.dataNascimento,
+    this.descricao,
+    this.peso,
+    this.altura,
+    this.nivel = 1.0,
+    this.xp = 0,
+    this.isInPartida = false,
+    this.isOnline = false,
+    this.perfilArrendador,
   });
 
+  /// Calculate progress to next level (0.0 to 1.0)
+  double get progressToNextLevel {
+    int currentLevel = nivel.toInt();
+    int currentLevelBaseXp = 100 * (currentLevel - 1) * (currentLevel - 1);
+    int nextLevelXp = 100 * (currentLevel) * (currentLevel);
+    int xpNeededForNext = nextLevelXp - currentLevelBaseXp;
+    int xpInCurrentLevel = xp - currentLevelBaseXp;
+    if (xpNeededForNext <= 0) return 1.0;
+    return (xpInCurrentLevel / xpNeededForNext).clamp(0.0, 1.0);
+  }
+
+  /// Ativar perfil de arrendador
+  void ativarArrendador({required String iban}) {
+    perfilArrendador = PerfilArrendador(iban: iban);
+  }
+
+  /// Desativar perfil de arrendador
+  void desativarArrendador() {
+    perfilArrendador = null;
+  }
+
+  /// Create from backend JSON response
   factory Jogador.fromJson(Map<String, dynamic> json) {
-    return Jogador(
-      id: json['id'] as int,
-      nome: json['nome'] as String,
-      email: json['email'] as String,
-      numTele: json['numTele'] as int,
-      password: json['password'] as String,
-      nacionalidade: json['nacionalidade'] as String,
-      idade: json['idade'] as int,
-      isInPartida: json['isInPartida'] as bool? ?? false,
-      isOnline: json['isOnline'] as bool? ?? false,
-      descricao: json['descricao'] as String, 
-      utilizador: '', 
-      createDate: null, 
-      nivel: json['nivel'] as double,
+    final userData = json['utilizador'] ?? json;
+    
+    final jogador = Jogador(
+      id: userData['id'] as int? ?? json['id'] as int,
+      nome: userData['nome'] as String? ?? '',
+      email: userData['email'] as String? ?? '',
+      numTele: userData['num_tele'] as String?,
+      nacionalidade: userData['nacionalidade'] as String?,
+      fotoUrl: userData['foto_url'] as String?,
+      isActive: userData['is_active'] as bool? ?? true,
+      createdAt: userData['created_at'] != null 
+          ? DateTime.parse(userData['created_at']) 
+          : null,
+      dataNascimento: json['data_nascimento'] != null 
+          ? DateTime.parse(json['data_nascimento']) 
+          : null,
+      descricao: json['descricao'] as String?,
+      peso: (json['peso'] as num?)?.toDouble(),
+      altura: (json['altura'] as num?)?.toDouble(),
+      nivel: (json['level'] as num?)?.toDouble() ?? 1.0,
+      xp: json['xp'] as int? ?? 0,
     );
+    
+    // Parse conquistas
+    jogador.conquistas = (json['conquistas'] as List<dynamic>? ?? [])
+        .map((e) => Conquista.fromJson(e))
+        .toList();
+    
+    // Parse perfil arrendador if present
+    if (json['perfil_arrendador'] != null) {
+      jogador.perfilArrendador = PerfilArrendador.fromJson(json['perfil_arrendador']);
+    }
+    
+    return jogador;
   }
 
   @override
   Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'nome': nome,
-      'email': email,
-      'numTele': numTele,
-      'password': password,
-      'nacionalidade': nacionalidade,
-      'idade': idade,
+    final json = {
+      ...super.toJson(),
+      'data_nascimento': dataNascimento?.toIso8601String().split('T')[0],
       'descricao': descricao,
+      'peso': peso,
+      'altura': altura,
+      'nivel': nivel,
     };
+    
+    if (perfilArrendador != null) {
+      json['perfil_arrendador'] = perfilArrendador!.toJson();
+    }
+    
+    return json;
   }
 
   @override
   String toString() {
-    return 'Jogador{id: $id, nome: $nome, email: $email, numTele: $numTele, password: $password, nacionalidade: $nacionalidade, idade: $idade, descricao: $descricao}';
+    return 'Jogador{id: $id, nome: $nome, email: $email, isArrendador: $isArrendador}';
   }
 
-  // Setters
-  Jogador setAltura(double altura) {
+  // Setters (fluent API)
+  Jogador setAltura(double? altura) {
     this.altura = altura;
+    return this;
+  }
+
+  Jogador setPeso(double? peso) {
+    this.peso = peso;
+    return this;
+  }
+
+  Jogador setDescricao(String descricao) {
+    this.descricao = descricao;
     return this;
   }
 
@@ -99,100 +183,35 @@ class Jogador extends Utilizador {
     this.avaliacoes = avaliacoes;
     return this;
   }
-
-  Jogador setNumAvaliacoes(int numAvaliacoes) {
-    this.numAvaliacoes = numAvaliacoes;
+  
+  Jogador setNumAvaliacoes(int num) {
+    numAvaliacoes = num;
     return this;
   }
 
-  Jogador setPeso(double peso) {
-    this.peso = peso;
-    return this;
-  }
+  // Friend management
+  void adicionarAmigo(Utilizador amigo) => amigos.add(amigo);
+  void removerAmigo(Utilizador amigo) => amigos.remove(amigo);
+  void addFriendRequest(Utilizador amigo) => pedidosAmizade.add(amigo);
+  void removeFriendRequest(Utilizador amigo) => pedidosAmizade.remove(amigo);
 
-  Jogador setDescricao(String descricao) {
-    this.descricao = descricao;
-    return this;
-  }
+  // Match management
+  void adicionarPartida(Partida partida) => partidas.add(partida);
+  void removerPartida(Partida partida) => partidas.remove(partida);
 
-  Jogador setIdade(int idade) {
-    this.idade = idade;
-    return this;
-  }
-
-  Jogador setNacionalidade(String nacionalidade) {
-    this.nacionalidade = nacionalidade;
-    return this;
-  }
-
-  Jogador setUtilizador(String utilizador) {
-    this.utilizador = utilizador;
-    return this;
-  }
-
-  Jogador setCreateDate(DateTime createDate) {
-    this.createDate = createDate;
-    return this;
-  }
-
-  Jogador setNumTele(int numTele) {
-    this.numTele = numTele;
-    return this;
-  }
-
-  Jogador setEmail(String email) {
-    this.email = email;
-    return this;
-  }
-
-  Jogador setNome(String nome) {
-    this.nome = nome;
-    return this;
-  }
-
-  // Método para adicionar um amigo
-  void adicionarAmigo(Utilizador amigo) {
-    amigos.add(amigo);
-  }
-
-  // Método para remover um amigo
-  void removerAmigo(Utilizador amigo) {
-    amigos.remove(amigo);
-  }
-
-  // Método para adicionar uma partida
-  void adicionarPartida(Partida partida) {
-    partidas.add(partida);
-  }
-
-  // Método para remover uma partida
-  void removerPartida(Partida partida) {
-    partidas.remove(partida);
-  }
-
-
-  // Método para adicionar um desporto
+  // Sport management
   void adicionarDesporto(Desportos desporto) {
     if (!desportos.contains(desporto)) {
       desportos.add(desporto);
-    } else {
-      debugPrint('Desporto já adicionado!');
     }
   }
 
-  // Método para remover um desporto
   void removerDesporto(Desportos desporto) {
-    if (desportos.contains(desporto)) {
-      desportos.remove(desporto);
-    } else {
-      debugPrint('Desporto não encontrado!');
-    }
+    desportos.remove(desporto);
   }
 
-  // Método para adicionar uma conquista
-  void adicionarConquista(Conquista conquista) {
-    conquistas.add(conquista);
-  }
+  // Achievement management
+  void adicionarConquista(Conquista conquista) => conquistas.add(conquista);
 
   void desbloquearConquista(String nomeConquista) {
     for (var conquista in conquistas) {
@@ -202,56 +221,21 @@ class Jogador extends Utilizador {
     }
   }
 
-  void mostrarConquistas() {
-    for (var conquista in conquistas) {
-      String status = conquista.desbloqueada ? "Desbloqueada" : "Bloqueada";
-      debugPrint('- ${conquista.nome} ($status)');
-    }
-  }
-
-  void listarallConquistas() {
-    for (var conquista in conquistas) {
-      String status = conquista.desbloqueada ? "Desbloqueada" : "Bloqueada";
-      debugPrint('- ${conquista.nome} ($status)');
-    }
-  }
-
-  // Método para adicionar um amigo
-  void addFriend(Utilizador amigo) {
-    amigos.add(amigo);
-  }
-
-  // Método para remover um amigo
-  void removeFriend(Utilizador amigo) {
-    amigos.remove(amigo);
-  }
-
-  // Método para adicionar um pedido de amizade
-  void addFriendRequest(Utilizador amigo) {
-    pedidosAmizade.add(amigo);
-  }
-
-  // Método para remover um pedido de amizade
-  void removeFriendRequest(Utilizador amigo) {
-    pedidosAmizade.remove(amigo);
-  }
-
-  // Método para adicionar uma avaliação
+  // Evaluation management
   void addAvaliation(Avaliation avaliacao) {
     avaliacoes.add(avaliacao);
     numAvaliacoes++;
     mediaAvaliacoes = (mediaAvaliacoes * (numAvaliacoes - 1) + avaliacao.rating) / numAvaliacoes;
   }
 
-  // Método para remover uma avaliação
   void removeAvaliation(Avaliation avaliacao) {
-    avaliacoes.remove(avaliacao);
-    numAvaliacoes--;
-    if (numAvaliacoes > 0) {
-      mediaAvaliacoes = (mediaAvaliacoes * (numAvaliacoes + 1) - avaliacao.rating) / numAvaliacoes;
-    } else {
-      mediaAvaliacoes = 0.0;
+    if (avaliacoes.remove(avaliacao)) {
+      numAvaliacoes--;
+      if (numAvaliacoes > 0) {
+        mediaAvaliacoes = (mediaAvaliacoes * (numAvaliacoes + 1) - avaliacao.rating) / numAvaliacoes;
+      } else {
+        mediaAvaliacoes = 0.0;
+      }
     }
   }
-
 }

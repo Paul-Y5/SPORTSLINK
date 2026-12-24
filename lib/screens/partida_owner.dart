@@ -5,9 +5,10 @@ import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/models/partida.dart';
 import 'package:sports_link/styles/carouselbg.dart';
 
+
 class PartidaOwnerPage extends StatefulWidget {
   final Partida partida;
-  final dynamic user; // Replace 'dynamic' with your actual User type if available
+  final dynamic user;
 
   const PartidaOwnerPage({super.key, required this.partida, required this.user});
 
@@ -20,27 +21,22 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
   late TextEditingController _maxJogadoresController;
   late TextEditingController _resultadoController;
 
-  // Novo: Contagem regressiva para início automático
   Timer? _countdownTimer;
-  int _segundosRestantes = 30; // Exemplo: 30 segundos para início automático
+  int _segundosRestantes = 30;
 
   @override
   void initState() {
     super.initState();
-    _minJogadoresController = TextEditingController(
-      text: widget.partida.numeroJogadoresMinimo?.toString() ?? '0',
-    );
+    _minJogadoresController = TextEditingController(text: '0');
     _maxJogadoresController = TextEditingController(
-      text: widget.partida.numeroJogadoresMaximo?.toString() ?? '0',
+      text: widget.partida.maxJogadores.toString(),
     );
     _resultadoController = TextEditingController(
       text: widget.partida.resultado ?? '',
     );
 
-    // Se a partida está aguardando e já tem jogadores mínimos, inicia contagem
     if (widget.partida.estado == EstadoPartida.aguardando &&
-        (widget.partida.jogadores?.length ?? 0) >= (widget.partida.numeroJogadoresMinimo ?? 0) &&
-        (widget.partida.numeroJogadoresMinimo ?? 0) > 0) {
+        (widget.partida.jogadores?.length ?? 0) >= 2) {
       _startCountdown();
     }
   }
@@ -54,11 +50,10 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
     super.dispose();
   }
 
-  // Novo: Função para iniciar contagem regressiva
   void _startCountdown() {
     _countdownTimer?.cancel();
     setState(() {
-      _segundosRestantes = 30; // Ou outro valor desejado
+      _segundosRestantes = 30;
     });
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
@@ -73,9 +68,8 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
     });
   }
 
-  // Novo: Função para começar a partida
   void _comecarPartida() {
-    if ((widget.partida.jogadores?.length ?? 0) < (widget.partida.numeroJogadoresMinimo ?? 0)) {
+    if ((widget.partida.jogadores?.length ?? 0) < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Não há jogadores suficientes para começar a partida!'),
@@ -85,8 +79,10 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
       return;
     }
     setState(() {
-      widget.partida.estado = EstadoPartida.emAndamento;
-      (widget.user as Jogador).isInPartida = true;
+      widget.partida.estado = EstadoPartida.andamento;
+      if (widget.user is Jogador) {
+        (widget.user as Jogador).isInPartida = true;
+      }
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -98,10 +94,8 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
 
   void _atualizarPartida() {
     setState(() {
-      widget.partida.numeroJogadoresMinimo =
-          int.tryParse(_minJogadoresController.text) ?? 0;
-      widget.partida.numeroJogadoresMaximo =
-          int.tryParse(_maxJogadoresController.text) ?? 0;
+      widget.partida.maxJogadores =
+          int.tryParse(_maxJogadoresController.text) ?? 10;
       widget.partida.resultado = _resultadoController.text;
     });
 
@@ -112,19 +106,16 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
 
   void _encerrarPartida() {
     setState(() {
-      widget.partida.estado = EstadoPartida.terminada;
-      // Remover a partida do campo
-      widget.partida.campo.partida = null;
-      widget.partida.campo.ocupado = false;
-      // Remover a partida do jogador
-      // Remover a resto dos jogadores
-      for (var jogador in widget.partida.jogadores!) {
-        jogador.isInPartida = false;
+      widget.partida.estado = EstadoPartida.finalizada;
+      if (widget.partida.campo != null) {
+        widget.partida.campo!.partida = null;
+        widget.partida.campo!.ocupado = false;
       }
-
-      // Adicionar ao histórico de todos os jogadores da partida
+      
       if (widget.partida.jogadores != null) {
         for (var jogador in widget.partida.jogadores!) {
+          jogador.isInPartida = false;
+          // Add to history if not present
           if (!jogador.partidas.contains(widget.partida)) {
             jogador.adicionarPartida(widget.partida);
           }
@@ -169,7 +160,6 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Card informações gerais
                 Card(
                   elevation: 6,
                   shape: RoundedRectangleBorder(
@@ -188,7 +178,7 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                partida.campo.nome,
+                                partida.campo?.nome ?? 'Campo Desconhecido',
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
@@ -221,7 +211,7 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
                               const Icon(Icons.people_alt_outlined, color: Colors.orange),
                           title: Text('Jogadores', style: labelStyle),
                           subtitle: Text(
-                            '${partida.jogadores?.length ?? 0} / ${partida.numeroJogadoresMaximo ?? 'N/A'}',
+                            '${partida.jogadores?.length ?? 0} / ${partida.maxJogadores}',
                             style: infoStyle,
                           ),
                         ),
@@ -268,14 +258,11 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-
-                // NOVO: Contagem regressiva e botão de começar partida
                 if (partida.estado == EstadoPartida.aguardando)
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      if ((partida.jogadores?.length ?? 0) >= (partida.numeroJogadoresMinimo ?? 0) &&
-                          (partida.numeroJogadoresMinimo ?? 0) > 0)
+                      if ((partida.jogadores?.length ?? 0) >= 2)
                         Column(
                           children: [
                             Text(
@@ -323,7 +310,7 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
                         )
                       else
                         Text(
-                          'É necessário pelo menos ${partida.numeroJogadoresMinimo ?? 0} jogadores para começar.',
+                          'É necessário pelo menos 2 jogadores para começar.',
                           style: TextStyle(
                             color: Colors.orange[800],
                             fontWeight: FontWeight.bold,
@@ -333,8 +320,6 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
                       const SizedBox(height: 18),
                     ],
                   ),
-
-                // Card edição de jogadores
                 Card(
                   elevation: 4,
                   shape: RoundedRectangleBorder(
@@ -399,10 +384,7 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 20),
-
-                // Card edição do resultado
                 Card(
                   elevation: 4,
                   shape: RoundedRectangleBorder(
@@ -441,10 +423,7 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 30),
-
-                // Botões
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -500,14 +479,10 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
     switch (partida.estado) {
       case EstadoPartida.aguardando:
         return 'Aguardando';
-      case EstadoPartida.emAndamento:
+      case EstadoPartida.andamento:
         return 'Em andamento';
-      case EstadoPartida.terminada:
+      case EstadoPartida.finalizada:
         return 'Finalizada';
-      case EstadoPartida.cancelada:
-        return 'Cancelada';
-      default:
-        return 'Desconhecido';
     }
   }
 
@@ -515,14 +490,10 @@ class _PartidaOwnerPageState extends State<PartidaOwnerPage> {
     switch (partida.estado) {
       case EstadoPartida.aguardando:
         return Colors.blueAccent;
-      case EstadoPartida.emAndamento:
+      case EstadoPartida.andamento:
         return Colors.orange;
-      case EstadoPartida.terminada:
+      case EstadoPartida.finalizada:
         return Colors.red;
-      case EstadoPartida.cancelada:
-        return Colors.grey;
-      default:
-        return Colors.black26;
     }
   }
 }

@@ -2,92 +2,94 @@ import 'package:sports_link/models/desportos.dart';
 import 'package:sports_link/models/partida.dart';
 import 'package:sports_link/models/ponto.dart';
 
+/// Sports field model compatible with backend API.
+/// Base class for CampoPub and CampoPriv.
 class Campo {
-  int id;
-  int idPonto;
-  int idMapa;
-  String nome;
-  double comprimento;
-  double largura;
+  final int id;
+  final int? idPonto;  // ID do ponto geográfico
+  final int? idMapa;   // ID do mapa
+  final String nome;
+  final String? endereco;
+  final double? comprimento;
+  final double? largura;
   bool ocupado;
-  String descricao;
+  final String? descricao;
+  final String tipo; // 'publico' or 'privado'
+  final Ponto ponto;
+  final String imagem;
+  
   Partida? partida;
   List<Desportos> desportos = [];
 
-  Ponto ponto;
-  String imagem;
-
   Campo({
     required this.id,
-    required this.idPonto,
-    required this.idMapa,
+    this.idPonto,
+    this.idMapa,
     required this.nome,
-    required this.comprimento,
-    required this.largura,
-    required this.ocupado,
-    required this.descricao,
+    this.endereco,
+    this.comprimento,
+    this.largura,
+    this.ocupado = false,
+    this.descricao,
+    this.tipo = 'publico',
     required this.ponto,
     this.partida,
     String? imagem,
   }) : imagem = imagem ?? 'img/icon_campo.jpg';
 
-  // Factory para criar a partir de JSON
+  /// Create from backend JSON response
   factory Campo.fromJson(Map<String, dynamic> json) {
     return Campo(
-      id: json['ID'] as int,
-      idPonto: json['ID_Ponto'] as int,
-      idMapa: json['ID_Mapa'] as int,
-      nome: json['Nome'] as String,
-      comprimento: (json['Comprimento'] as num).toDouble(),
-      largura: (json['Largura'] as num).toDouble(),
-      ocupado: json['ocupado'] == 1,
-      descricao: json['Descricao'] as String,
-      ponto:json['Ponto'] != null
-              ? Ponto.fromJson(json['Ponto'])
-              : Ponto.defaultInstance(),
-      imagem:json['Imagem'] as String? ??
-          'assets/images/campo.png',
+      id: json['id'] as int? ?? json['ID'] as int,
+      idPonto: json['id_ponto'] as int? ?? json['ID_Ponto'] as int?,
+      idMapa: json['id_mapa'] as int? ?? json['ID_Mapa'] as int?,
+      nome: json['nome'] as String? ?? json['Nome'] as String? ?? '',
+      endereco: json['endereco'] as String?,
+      comprimento: (json['comprimento'] as num?)?.toDouble() ?? (json['Comprimento'] as num?)?.toDouble(),
+      largura: (json['largura'] as num?)?.toDouble() ?? (json['Largura'] as num?)?.toDouble(),
+      ocupado: json['ocupado'] as bool? ?? json['Ocupado'] as bool? ?? false,
+      descricao: json['descricao'] as String? ?? json['Descricao'] as String?,
+      tipo: json['tipo'] as String? ?? 'publico',
+      ponto: json['ponto'] != null
+          ? Ponto.fromJson(json['ponto'])
+          : (json['Ponto'] != null ? Ponto.fromJson(json['Ponto']) : Ponto.defaultInstance()),
+      imagem: json['imagem'] as String? ?? json['Imagem'] as String? ?? 'img/icon_campo.jpg',
     );
   }
 
-  // Converter de volta para JSON
+  /// Convert to JSON for API requests
   Map<String, dynamic> toJson() {
     return {
-      'ID': id,
-      'ID_Ponto': idPonto,
-      'ID_Mapa': idMapa,
-      'Nome': nome,
-      'Comprimento': comprimento,
-      'Largura': largura,
-      'ocupado': ocupado ? 1 : 0,
-      'Descricao': descricao,
-      'Ponto': ponto.toJson(),
-      'ImagemPath': imagem,
+      'id': id,
+      'id_ponto': idPonto,
+      'id_mapa': idMapa,
+      'nome': nome,
+      'endereco': endereco,
+      'comprimento': comprimento,
+      'largura': largura,
+      'ocupado': ocupado,
+      'descricao': descricao,
+      'tipo': tipo,
+      'ponto': ponto.toJson(),
     };
   }
 
   @override
   String toString() {
-    return 'Campo{id: $id, idPonto: $idPonto, idMapa: $idMapa, nome: $nome, comprimento: $comprimento, largura: $largura, ocupado: $ocupado, descricao: $descricao}';
+    return 'Campo{id: $id, nome: $nome, tipo: $tipo, ocupado: $ocupado}';
   }
 
   // Getters
   String get getNome => nome;
-  double get getComprimento => comprimento;
-  double get getLargura => largura;
+  double? get getComprimento => comprimento;
+  double? get getLargura => largura;
   bool get getOcupado => ocupado;
-  String get getDescricao => descricao;
+  String? get getDescricao => descricao;
   int get getId => id;
-  int get getIdPonto => idPonto;
-  int get getIdMapa => idMapa;
-  Ponto? get getPonto => ponto;
+  Ponto get getPonto => ponto;
 
   void setPartida(Partida partida) {
     this.partida = partida;
-  }
-  
-  void setOcupado(bool ocupado) {
-    this.ocupado = ocupado;
   }
 
   void setDesportos(List<Desportos> desportos) {

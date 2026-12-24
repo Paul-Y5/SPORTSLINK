@@ -1,46 +1,28 @@
 import 'package:sports_link/models/jogador.dart';
-import 'package:sports_link/models/utilizador.dart';
 
-Map<String, dynamic> createUser({
+/// Creates a new Jogador user
+Jogador createUser({
   required int id,
   required String nome,
   required String email,
-  required int numTele,
-  required String password,
-  required String nacionalidade,
-  required String utilizador,
-  DateTime? createDate,
-  DateTime? lastLogin,
-  required int idade,
-  required double altura,
-  required double peso,
+  String? numTele,
+  String? nacionalidade,
+  DateTime? dataNascimento,
+  double? altura,
+  double? peso,
+  String? descricao,
 }) {
-  Utilizador user = Utilizador(
+  return Jogador(
     id: id,
     nome: nome,
     email: email,
     numTele: numTele,
-    password: password,
     nacionalidade: nacionalidade,
-    utilizador: utilizador,
-    createDate: createDate,
-    lastLogin: lastLogin, nivel: 1.0,
-  );
-
-  Jogador jogador = Jogador(
-    id: id,
-    nome: nome,
-    email: email,
-    numTele: numTele,
-    password: password,
-    nacionalidade: nacionalidade,
-    utilizador: utilizador,
-    createDate: createDate,
-    idade: idade, 
+    dataNascimento: dataNascimento,
+    altura: altura,
+    peso: peso,
+    descricao: descricao,
     isInPartida: false,
     isOnline: false,
-    descricao: '', nivel: 1.0,
   );
-
-  return {'user': user, 'jogador': jogador};
 }
