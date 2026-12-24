@@ -1,122 +1,49 @@
-import 'package:flutter/material.dart';
-import 'package:sports_link/models/campo.dart';
-import 'package:sports_link/models/jogador.dart';
-import 'package:sports_link/models/msg.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:sports_link/models/ponto.dart';
 
-/// Match state enumeration matching backend.
-enum EstadoPartida {
-  aguardando,
-  andamento,
-  finalizada,
-}
+/// Someone in a match, as other players see them.
+typedef Participante = ({int id, String nome, int nivel});
 
-/// Match type enumeration.
-enum TipoPartida {
-  publica,
-  privada,
-}
+enum EstadoPartida { porComecar, aDecorrer, terminada, naoRealizada }
 
-/// Match model compatible with backend API.
+/// Open match on a public field.
 class Partida {
   final int id;
   final int campoId;
-  DateTime dataHora;
-  int? duracao;
-  int noJogadores;
-  int maxJogadores;
-  String? resultado;
-  EstadoPartida estado;
-  TipoPartida tipo;
-  
-  Campo? campo;
-  List<Jogador>? jogadores;
-  List<Msg>? chat;
+  final String campoNome;
+  final Ponto _ponto;
+  final DateTime inicio;
+  final int duracao; // minutes
+  final int maxJogadores;
+  final List<Participante> jogadores;
 
-  Partida({
-    required this.id,
-    required this.campoId,
-    required this.dataHora,
-    this.duracao,
-    this.noJogadores = 0,
-    this.maxJogadores = 10,
-    this.resultado,
-    required this.estado,
-    this.tipo = TipoPartida.publica,
-    this.campo,
-    this.jogadores,
-    this.chat,
-  });
+  Partida.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as int,
+      campoId = json['campo_id'] as int,
+      campoNome = json['campo']['nome'] as String,
+      _ponto = Ponto.fromJson(json['campo']['ponto']),
+      inicio = DateTime.parse(json['data_hora'] as String),
+      duracao = json['duracao'] as int? ?? 60,
+      maxJogadores = json['max_jogadores'] as int,
+      jogadores = [
+        for (final j in json['jogadores'])
+          (id: j['id'] as int, nome: j['nome'] as String, nivel: j['level'] as int),
+      ];
 
-  /// Create from backend JSON response
-  factory Partida.fromJson(Map<String, dynamic> json) {
-    return Partida(
-      id: json['id'] as int,
-      campoId: json['campo_id'] as int,
-      dataHora: DateTime.parse(json['data_hora'] as String),
-      duracao: json['duracao'] as int?,
-      noJogadores: json['no_jogadores'] as int? ?? 0,
-      maxJogadores: json['max_jogadores'] as int? ?? 10,
-      resultado: json['resultado'] as String?,
-      estado: _parseEstado(json['estado'] as String?),
-      tipo: json['tipo'] == 'privada' ? TipoPartida.privada : TipoPartida.publica,
-      campo: json['campo'] != null ? Campo.fromJson(json['campo']) : null,
-      jogadores: json['jogadores'] != null
-          ? (json['jogadores'] as List).map((j) => Jogador.fromJson(j)).toList()
-          : null,
-    );
-  }
+  LatLng get local => LatLng(_ponto.latitude, _ponto.longitude);
+  DateTime get fim => inicio.add(Duration(minutes: duracao));
+  int get lugares => maxJogadores - jogadores.length;
 
-  /// Parse estado string to enum
-  static EstadoPartida _parseEstado(String? estado) {
-    switch (estado?.toLowerCase()) {
-      case 'andamento':
-        return EstadoPartida.andamento;
-      case 'finalizada':
-        return EstadoPartida.finalizada;
-      default:
-        return EstadoPartida.aguardando;
-    }
-  }
+  bool temJogador(int? id) => jogadores.any((j) => j.id == id);
 
-  /// Convert to JSON for API requests
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'campo_id': campoId,
-      'data_hora': dataHora.toIso8601String(),
-      'duracao': duracao,
-      'max_jogadores': maxJogadores,
-    };
-  }
-
-  /// Get date portion
-  DateTime get data => DateTime(dataHora.year, dataHora.month, dataHora.day);
-  
-  /// Get time portion
-  TimeOfDay get hora => TimeOfDay(hour: dataHora.hour, minute: dataHora.minute);
-
-  /// Check if match has space for more players
-  bool get temVaga => noJogadores < maxJogadores;
-
-  /// Get remaining slots
-  int get vagasRestantes => maxJogadores - noJogadores;
-
-  @override
-  String toString() {
-    return 'Partida{id: $id, campoId: $campoId, dataHora: $dataHora, estado: $estado}';
-  }
-
-  @override
-  bool operator == (Object other) {
-    if (identical(this, other)) return true;
-    if (other is! Partida) return false;
-    return id == other.id;
-  }
-
-  @override
-  int get hashCode => id.hashCode;
-
-  void setEstado(EstadoPartida novoEstado) {
-    estado = novoEstado;
+  EstadoPartida get estado {
+    final agora = DateTime.now();
+    if (agora.isBefore(inicio)) return EstadoPartida.porComecar;
+    if (jogadores.length < 2) return EstadoPartida.naoRealizada; // nobody else came
+    return agora.isBefore(fim) ? EstadoPartida.aDecorrer : EstadoPartida.terminada;
   }
 }
+
+List<Partida> lerPartidas(Map<String, dynamic> resposta) => [
+  for (final json in resposta['partidas']) Partida.fromJson(json),
+];

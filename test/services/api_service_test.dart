@@ -42,19 +42,22 @@ void main() {
 
   test('explains validation errors, which are not plain text', () async {
     await signIn();
-    backend.routes['DELETE /api/reservas/1'] = (_) => (
+    backend.routes['DELETE /api/reservas/1'] =
+        (_) => (
           422,
           {
             'detail': [
-              {'loc': ['body', 'email'], 'msg': 'value is not a valid email address'}
-            ]
-          }
+              {
+                'loc': ['body', 'email'],
+                'msg': 'value is not a valid email address',
+              },
+            ],
+          },
         );
 
     await expectLater(
       backend.run(() => ApiService().cancelReserva(1)),
-      throwsA(isA<ApiException>()
-          .having((e) => e.message, 'message', 'Valor inválido em: email')),
+      throwsA(isA<ApiException>().having((e) => e.message, 'message', 'Valor inválido em: email')),
     );
   });
 }

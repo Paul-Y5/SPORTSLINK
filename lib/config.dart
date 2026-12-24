@@ -3,5 +3,7 @@
 ///
 /// The default works on this computer, and on a phone or emulator connected by USB after
 /// `adb reverse tcp:8000 tcp:8000`.
-const String apiBaseUrl =
-    String.fromEnvironment('API_BASE_URL', defaultValue: 'http://localhost:8000');
+const String apiBaseUrl = String.fromEnvironment(
+  'API_BASE_URL',
+  defaultValue: 'http://localhost:8000',
+);

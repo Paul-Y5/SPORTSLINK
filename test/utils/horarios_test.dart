@@ -9,8 +9,14 @@ void main() {
   List<String> inicios(List<VagaInicio> vagas) => [for (final v in vagas) v.inicio];
 
   test('offers every full hour while open', () {
-    expect(inicios(vagasDoDia([manha, tarde], [])),
-        ['09:00', '10:00', '11:00', '12:00', '15:00', '16:00']);
+    expect(inicios(vagasDoDia([manha, tarde], [])), [
+      '09:00',
+      '10:00',
+      '11:00',
+      '12:00',
+      '15:00',
+      '16:00',
+    ]);
   });
 
   test('skips hours touched by a booking, even in part', () {

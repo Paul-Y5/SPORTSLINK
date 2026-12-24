@@ -1,84 +1,61 @@
+import 'package:latlong2/latlong.dart';
 import 'package:sports_link/models/campo_priv.dart';
 import 'package:sports_link/models/campo_pub.dart';
-import 'package:sports_link/models/desportos.dart';
-import 'package:sports_link/models/partida.dart';
 import 'package:sports_link/models/ponto.dart';
+import 'package:sports_link/utils/formatos.dart';
 
-/// Sports field model compatible with backend API.
-/// Base class for CampoPub and CampoPriv.
-class Campo {
+/// Sports field. Either a [CampoPub], free to use, or a [CampoPriv], which is booked.
+abstract class Campo {
   final int id;
-  final int? idPonto;  // ID do ponto geográfico
-  final int? idMapa;   // ID do mapa
   final String nome;
   final String? endereco;
-  final double? comprimento;
-  final double? largura;
-  bool ocupado;
+  final double? comprimento; // m
+  final double? largura; // m
   final String? descricao;
-  final String tipo; // 'publico' or 'privado'
   final Ponto ponto;
-  final String imagem;
-  
-  Partida? partida;
-  List<Desportos> desportos = [];
 
-  Campo({
-    required this.id,
-    this.idPonto,
-    this.idMapa,
-    required this.nome,
-    this.endereco,
-    this.comprimento,
-    this.largura,
-    this.ocupado = false,
-    this.descricao,
-    this.tipo = 'publico',
-    required this.ponto,
-    this.partida,
-    String? imagem,
-  }) : imagem = imagem ?? 'img/icon_campo.jpg';
+  Campo.deJson(Map<String, dynamic> json)
+    : id = json['id'] as int,
+      nome = json['nome'] as String? ?? '',
+      endereco = json['endereco'] as String?,
+      comprimento = (json['comprimento'] as num?)?.toDouble(),
+      largura = (json['largura'] as num?)?.toDouble(),
+      descricao = json['descricao'] as String?,
+      ponto = Ponto.fromJson(json['ponto']);
 
-  /// Create the right kind of field from the backend JSON response
   factory Campo.fromJson(Map<String, dynamic> json) =>
       json['tipo'] == 'privado' ? CampoPriv.fromJson(json) : CampoPub.fromJson(json);
 
-  /// Convert to JSON for API requests
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'id_ponto': idPonto,
-      'id_mapa': idMapa,
-      'nome': nome,
-      'endereco': endereco,
-      'comprimento': comprimento,
-      'largura': largura,
-      'ocupado': ocupado,
-      'descricao': descricao,
-      'tipo': tipo,
-      'ponto': ponto.toJson(),
-    };
-  }
+  LatLng get local => LatLng(ponto.latitude, ponto.longitude);
 
-  @override
-  String toString() {
-    return 'Campo{id: $id, nome: $nome, tipo: $tipo, ocupado: $ocupado}';
-  }
+  double kmDe(LatLng outro) => const Distance().as(LengthUnit.Meter, local, outro) / 1000;
+}
 
-  // Getters
-  String get getNome => nome;
-  double? get getComprimento => comprimento;
-  double? get getLargura => largura;
-  bool get getOcupado => ocupado;
-  String? get getDescricao => descricao;
-  int get getId => id;
-  Ponto get getPonto => ponto;
+enum TipoCampo { todos, privado, publico }
 
-  void setPartida(Partida partida) {
-    this.partida = partida;
-  }
-
-  void setDesportos(List<Desportos> desportos) {
-    this.desportos = desportos;
-  }
+/// Fields of a kind whose name or address has [pesquisa], nearest first when [perto] is known
+/// and by name otherwise.
+List<Campo> filtrarCampos(
+  List<Campo> campos, {
+  String pesquisa = '',
+  TipoCampo tipo = TipoCampo.todos,
+  LatLng? perto,
+}) {
+  final texto = semAcentos(pesquisa.trim());
+  return campos
+      .where(
+        (c) => switch (tipo) {
+          TipoCampo.todos => true,
+          TipoCampo.privado => c is CampoPriv,
+          TipoCampo.publico => c is CampoPub,
+        },
+      )
+      .where((c) => semAcentos('${c.nome} ${c.endereco ?? ''}').contains(texto))
+      .toList()
+    ..sort(
+      (a, b) =>
+          perto == null
+              ? semAcentos(a.nome).compareTo(semAcentos(b.nome))
+              : a.kmDe(perto).compareTo(b.kmDe(perto)),
+    );
 }

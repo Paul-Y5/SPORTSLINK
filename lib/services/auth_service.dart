@@ -1,107 +1,84 @@
 import 'dart:convert';
 
-/// Service for managing JWT authentication tokens.
-/// 
-/// Handles token storage, validation, and expiration checking.
-/// Uses singleton pattern to ensure consistent state across the app.
-/// 
-/// Note: For production, replace in-memory storage with flutter_secure_storage.
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Keeps the session tokens. The refresh token stays in the device's secure storage, so the
+/// session survives closing the app; the access token lasts minutes and is only kept in memory.
 class AuthService {
-  // Singleton instance
   static final AuthService _instance = AuthService._internal();
   factory AuthService() => _instance;
   AuthService._internal();
-  
-  // Token storage (in-memory for development)
+
+  static const _chave = 'refresh_token';
+  static const _cofre = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true, resetOnError: true),
+  );
+
   String? _accessToken;
   String? _refreshToken;
   Map<String, dynamic>? _tokenPayload;
-  
-  /// Save authentication tokens after successful login/register.
-  Future<void> saveTokens({
-    required String accessToken,
-    required String refreshToken,
-  }) async {
+
+  /// Changes each time a session ends, by the user or by the server.
+  final ValueNotifier<int> sessoesTerminadas = ValueNotifier(0);
+
+  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
     _accessToken = accessToken;
     _refreshToken = refreshToken;
     _tokenPayload = _decodeToken(accessToken);
-  }
-  
-  /// Retrieve access token if valid.
-  /// 
-  /// Returns null if token is expired or not available.
-  Future<String?> getAccessToken() async {
-    if (_accessToken == null) {
-      return null;
+    try {
+      await _cofre.write(key: _chave, value: refreshToken);
+    } catch (e) {
+      debugPrint('Sessão não guardada no dispositivo: $e');
     }
-    final expired = isTokenExpired();
-    if (!expired) {
-      return _accessToken;
+  }
+
+  /// Loads the session left by a previous run. Returns whether there is one.
+  Future<bool> restaurar() async {
+    try {
+      _refreshToken ??= await _cofre.read(key: _chave);
+    } catch (e) {
+      debugPrint('Sessão guardada ilegível: $e');
     }
-    return null;
+    return _refreshToken != null;
   }
-  
-  /// Retrieve refresh token for token renewal.
-  Future<String?> getRefreshToken() async {
-    return _refreshToken;
-  }
-  
-  /// Clear all stored tokens (logout).
+
+  /// Access token, or null when it is missing or expired.
+  Future<String?> getAccessToken() async => isTokenExpired() ? null : _accessToken;
+
+  Future<String?> getRefreshToken() async => _refreshToken;
+
+  /// Ends the session (logout).
   Future<void> clearTokens() async {
+    esquecerMemoria();
+    try {
+      await _cofre.delete(key: _chave);
+    } catch (e) {
+      debugPrint('Sessão não apagada do dispositivo: $e');
+    }
+    sessoesTerminadas.value++;
+  }
+
+  @visibleForTesting
+  void esquecerMemoria() {
     _accessToken = null;
     _refreshToken = null;
     _tokenPayload = null;
   }
-  
-  /// Check if user is authenticated with valid token.
-  bool isAuthenticated() {
-    return _accessToken != null && !isTokenExpired();
-  }
-  
-  /// Check if current access token is expired.
-  /// 
-  /// Considers token expired 30 seconds before actual expiry
-  /// to provide safety margin for API requests.
+
+  /// Counts as expired 30 seconds early, to leave time for the request.
   bool isTokenExpired() {
-    if (_tokenPayload == null) {
-      return true;
-    }
-    
-    final exp = _tokenPayload!['exp'] as int?;
-    if (exp == null) {
-      return true;
-    }
-    
-    final expiryDate = DateTime.fromMillisecondsSinceEpoch(exp * 1000);
-    final bufferTime = expiryDate.subtract(const Duration(seconds: 30));
-    final isExpired = DateTime.now().isAfter(bufferTime);
-    
-    return isExpired;
+    final exp = _tokenPayload?['exp'] as int?;
+    if (exp == null) return true;
+    final expiry = DateTime.fromMillisecondsSinceEpoch(exp * 1000);
+    return DateTime.now().isAfter(expiry.subtract(const Duration(seconds: 30)));
   }
-  /// Extract user ID from current token.
-  int? getUserId() {
-    if (_tokenPayload == null) return null;
-    final sub = _tokenPayload!['sub'];
-    if (sub == null) return null;
-    // JWT subject is now a string, convert to int
-    if (sub is int) return sub;
-    if (sub is String) return int.tryParse(sub);
-    return null;
-  }
-  
-  /// Decode JWT payload from token string.
-  /// 
-  /// Returns null if token format is invalid.
+
   Map<String, dynamic>? _decodeToken(String token) {
     try {
-      final parts = token.split('.');
-      if (parts.length != 3) return null;
-      
-      final payload = parts[1];
-      final normalized = base64Url.normalize(payload);
-      final decoded = utf8.decode(base64Url.decode(normalized));
-      return jsonDecode(decoded) as Map<String, dynamic>;
-    } catch (e) {
+      final payload = base64Url.normalize(token.split('.')[1]);
+      return jsonDecode(utf8.decode(base64Url.decode(payload))) as Map<String, dynamic>;
+    } catch (_) {
       return null;
     }
   }

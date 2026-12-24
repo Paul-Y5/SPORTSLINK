@@ -3,152 +3,104 @@ import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/services/api_service.dart';
 import 'package:sports_link/services/auth_service.dart';
 
-/// Provider para gestão do estado do utilizador autenticado
+/// The signed-in user.
 class UserProvider with ChangeNotifier {
-  final ApiService _apiService = ApiService();
-  final AuthService _authService = AuthService();
-  
+  final ApiService _api = ApiService();
+  final AuthService _auth = AuthService();
+
   Jogador? _user;
-  bool _isLoading = false;
-  String? _error;
+  bool _aTrabalhar = false;
+
+  UserProvider() {
+    _auth.sessoesTerminadas.addListener(_sessaoTerminou);
+  }
 
   Jogador? get user => _user;
-  bool get isLoading => _isLoading;
-  String? get error => _error;
-  bool get isLoggedIn => _authService.isAuthenticated() && _user != null;
+  bool get isLoading => _aTrabalhar;
 
-  /// Login com email e password
-  Future<bool> login(String email, String password) async {
-    _isLoading = true;
-    _error = null;
+  void _sessaoTerminou() {
+    _user = null;
     notifyListeners();
-    
-    try {
-      await _apiService.login(email: email, password: password);
-      await _loadCurrentUser();
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = mensagemDeErro(e);
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
   }
-  
-  /// Registar novo utilizador
-  Future<bool> register({
+
+  @override
+  void dispose() {
+    _auth.sessoesTerminadas.removeListener(_sessaoTerminou);
+    super.dispose();
+  }
+
+  /// Runs [acao], loads the profile and returns the message to show if something failed.
+  Future<String?> _entrar(Future<void> Function() acao) async {
+    _aTrabalhar = true;
+    notifyListeners();
+    String? erro;
+    try {
+      await acao();
+      _user = Jogador.fromJson(await _api.getCurrentUser());
+    } catch (e) {
+      erro = mensagemDeErro(e);
+    }
+    _aTrabalhar = false;
+    notifyListeners();
+    return erro;
+  }
+
+  Future<String?> login(String email, String password) =>
+      _entrar(() => _api.login(email: email, password: password));
+
+  Future<String?> register({
     required String nome,
     required String email,
     required String password,
     required String dataNascimento,
     String? numTele,
-    String? nacionalidade,
-    String? descricao,
-  }) async {
-    _isLoading = true;
-    _error = null;
-    notifyListeners();
-    
+  }) => _entrar(
+    () => _api.register(
+      nome: nome,
+      email: email,
+      password: password,
+      dataNascimento: dataNascimento,
+      numTele: numTele,
+    ),
+  );
+
+  /// Continues the session saved on the device. Throws if the server cannot be reached.
+  Future<void> continuarSessao() async {
+    if (!await _auth.restaurar()) return;
     try {
-      await _apiService.register(
-        nome: nome,
-        email: email,
-        password: password,
-        dataNascimento: dataNascimento,
-        numTele: numTele,
-        nacionalidade: nacionalidade,
-        descricao: descricao,
-      );
-      await _loadCurrentUser();
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = mensagemDeErro(e);
-      _isLoading = false;
-      notifyListeners();
-      return false;
-    }
-  }
-  
-  /// Logout
-  Future<void> logout() async {
-    await _apiService.logout();
-    _user = null;
-    notifyListeners();
-  }
-  
-  /// Eliminar a conta no servidor. Em caso de erro, a sessão mantém-se.
-  Future<void> deleteAccount() async {
-    await _apiService.deleteAccount();
-    _user = null;
-    notifyListeners();
-  }
-  
-  /// Carregar dados do utilizador atual
-  Future<void> _loadCurrentUser() async {
-    try {
-      final data = await _apiService.getCurrentUser();
-      _user = Jogador.fromJson(data);
-    } catch (e) {
-      debugPrint('Erro ao carregar utilizador: $e');
-    }
-  }
-  
-  /// Verificar autenticação ao iniciar app
-  Future<void> checkAuth() async {
-    if (_authService.isAuthenticated()) {
-      await _loadCurrentUser();
-      notifyListeners();
-    }
-  }
-  
-  /// Atualizar perfil
-  Future<bool> updateProfile({
-    String? nome,
-    String? numTele,
-    String? nacionalidade,
-    String? descricao,
-    double? peso,
-    double? altura,
-  }) async {
-    _isLoading = true;
-    notifyListeners();
-    
-    try {
-      await _apiService.updateProfile(
-        nome: nome,
-        numTele: numTele,
-        nacionalidade: nacionalidade,
-        descricao: descricao,
-        peso: peso,
-        altura: altura,
-      );
-      await _loadCurrentUser();
-      _isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      _error = mensagemDeErro(e);
-      _isLoading = false;
-      notifyListeners();
-      return false;
+      await atualizar();
+    } on ApiException catch (e) {
+      if (e.statusCode != 401) rethrow;
     }
   }
 
-  // Getters de conveniência
-  String get userName => _user?.nome ?? 'Visitante';
-  String get userEmail => _user?.email ?? '';
-  int? get userId => _authService.getUserId();
-  
-  void clearError() {
-    _error = null;
-    notifyListeners();
+  /// Loads the profile again, for example after winning points.
+  Future<void> atualizar() async => setUser(Jogador.fromJson(await _api.getCurrentUser()));
+
+  Future<void> logout() => _api.logout();
+
+  /// Deletes the account on the server. If it fails, the session stays.
+  Future<void> deleteAccount() => _api.deleteAccount();
+
+  Future<void> updateProfile({
+    required String nome,
+    required String numTele,
+    required String nacionalidade,
+    required String descricao,
+    required double? peso,
+    required double? altura,
+  }) async {
+    await _api.updateProfile(
+      nome: nome,
+      numTele: numTele,
+      nacionalidade: nacionalidade,
+      descricao: descricao,
+      peso: peso,
+      altura: altura,
+    );
+    await atualizar();
   }
-  
-  /// Definir utilizador diretamente (for mock/testing)
+
   void setUser(Jogador? jogador) {
     _user = jogador;
     notifyListeners();

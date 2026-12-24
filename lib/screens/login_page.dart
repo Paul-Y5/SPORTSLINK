@@ -1,396 +1,306 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:sports_link/controllers/user_provider.dart';
-import 'package:sports_link/screens/main_page_1.dart';
-import 'package:sports_link/styles/carouselbg.dart';
-import 'package:sports_link/styles/styles_btn.dart';
+import 'package:sports_link/widgets/estados.dart';
+import 'package:sports_link/widgets/formulario.dart';
 
-/// Ecrã de Login e Registo
-class LoginPage extends StatefulWidget {
+/// Same rules as the server. Returns what is missing, or null.
+String? erroDaPassword(String password) {
+  if (password.length < 8) return 'Usa pelo menos 8 caracteres';
+  if (!password.contains(RegExp('[A-Z]'))) return 'Falta uma letra maiúscula';
+  if (!password.contains(RegExp('[a-z]'))) return 'Falta uma letra minúscula';
+  if (!password.contains(RegExp(r'\d'))) return 'Falta um algarismo';
+  if (!password.contains(RegExp(r'[^\p{L}\p{N}\s]', unicode: true))) {
+    return 'Falta um símbolo, por exemplo ! ou -';
+  }
+  return null;
+}
+
+String? _erroDoEmail(String? texto) =>
+    RegExp(r'^\S+@\S+\.\S+$').hasMatch((texto ?? '').trim()) ? null : 'Indica um email válido';
+
+/// Login and registration.
+class LoginPage extends StatelessWidget {
   const LoginPage({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
-}
-
-class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  
-  // Controllers para Login
-  final _loginEmailController = TextEditingController();
-  final _loginPasswordController = TextEditingController();
-  
-  // Controllers para Registo
-  final _registerNameController = TextEditingController();
-  final _registerEmailController = TextEditingController();
-  final _registerPasswordController = TextEditingController();
-  final _registerConfirmPasswordController = TextEditingController();
-  final _registerPhoneController = TextEditingController();
-  final _registerBirthDateController = TextEditingController();
-  
-  bool _obscurePassword = true;
-  DateTime? _selectedDate;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    _loginEmailController.dispose();
-    _loginPasswordController.dispose();
-    _registerNameController.dispose();
-    _registerEmailController.dispose();
-    _registerPasswordController.dispose();
-    _registerConfirmPasswordController.dispose();
-    _registerPhoneController.dispose();
-    _registerBirthDateController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _handleLogin() async {
-    final userProvider = context.read<UserProvider>();
-    
-    final success = await userProvider.login(
-      _loginEmailController.text.trim(),
-      _loginPasswordController.text,
-    );
-    
-    if (success && mounted && userProvider.userId != null) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => MainPage1(id: userProvider.userId!)),
-      );
-    } else if (mounted && userProvider.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(userProvider.error!),
-          backgroundColor: Colors.red,
-        ),
-      );
-      userProvider.clearError();
-    }
-  }
-
-  Future<void> _handleRegister() async {
-    if (_registerPasswordController.text != _registerConfirmPasswordController.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('As passwords não coincidem'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-    
-    if (_selectedDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selecione a data de nascimento'),
-          backgroundColor: Colors.red,
-        ),
-      );
-      return;
-    }
-    
-    final userProvider = context.read<UserProvider>();
-    
-    final success = await userProvider.register(
-      nome: _registerNameController.text.trim(),
-      email: _registerEmailController.text.trim(),
-      password: _registerPasswordController.text,
-      dataNascimento: _selectedDate!.toIso8601String().split('T')[0],
-      numTele: _registerPhoneController.text.isNotEmpty 
-          ? _registerPhoneController.text.trim() 
-          : null,
-    );
-    
-    if (success && mounted && userProvider.userId != null) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => MainPage1(id: userProvider.userId!)),
-      );
-    } else if (mounted && userProvider.error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(userProvider.error!),
-          backgroundColor: Colors.red,
-        ),
-      );
-      userProvider.clearError();
-    }
-  }
-
-  Future<void> _selectDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime.now().subtract(const Duration(days: 6570)), // ~18 anos
-      firstDate: DateTime(1940),
-      lastDate: DateTime.now(),
-    );
-    
-    if (picked != null) {
-      setState(() {
-        _selectedDate = picked;
-        _registerBirthDateController.text = 
-            '${picked.day}/${picked.month}/${picked.year}';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      resizeToAvoidBottomInset: false,
-      body: Stack(
-        children: [
-          // Background carousel
-          const Positioned.fill(
-            child: Carouselbg(),
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 2,
+    child: Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage('img/relvado.jpg'),
+            fit: BoxFit.cover,
+            colorFilter: ColorFilter.mode(Color(0xBF000000), BlendMode.darken),
           ),
-          // Content
-          SafeArea(
-            bottom: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 30),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
               child: Column(
                 children: [
-                  const SizedBox(height: 60),
-                  // Logo
-                  Image.asset(
-                    'img/SPORTSLINK.png',
-                    height: 50,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Text(
-                      'SPORTSLINK',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: 3,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Never play alone',
-                    style: TextStyle(
-                      color: Color.fromARGB(200, 255, 255, 255),
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
                   const SizedBox(height: 40),
-                  // Tabs
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color.fromARGB(120, 0, 0, 0),
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicator: BoxDecoration(
-                        color: Colors.orange,
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      labelColor: Colors.black,
-                      unselectedLabelColor: Colors.orange,
-                      dividerColor: Colors.transparent,
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      splashFactory: NoSplash.splashFactory,
-                      overlayColor: WidgetStateProperty.all(Colors.transparent),
-                      tabs: const [
-                        Tab(text: 'Login'),
-                        Tab(text: 'Registar'),
-                      ],
-                    ),
+                  Image.asset('img/logotipo.png', height: 36, semanticLabel: 'SPORTSLINK'),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Reserva campos e encontra quem jogue contigo.',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                    textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 30),
-                  // Tab Views with slide animation
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      physics: const BouncingScrollPhysics(),
-                      children: [
-                        _buildLoginForm(),
-                        _buildRegisterForm(),
-                      ],
-                    ),
-                  ),
-                  // Footer inside SafeArea
-                  const Padding(
-                    padding: EdgeInsets.only(top: 10, bottom: 20),
-                    child: Text(
-                      '© 2025 All rights reserved to PAULO&RAFAEL - IHC',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                  ),
+                  const SizedBox(height: 24),
+                  const TabBar(tabs: [Tab(text: 'Entrar'), Tab(text: 'Registar')]),
+                  const Expanded(child: TabBarView(children: [_Entrar(), _Registar()])),
                 ],
               ),
             ),
           ),
-        ],
+        ),
       ),
-    );
+    ),
+  );
+}
+
+class _Entrar extends StatefulWidget {
+  const _Entrar();
+
+  @override
+  State<_Entrar> createState() => _EntrarState();
+}
+
+class _EntrarState extends State<_Entrar> with AutomaticKeepAliveClientMixin {
+  final _form = GlobalKey<FormularioState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
   }
 
-  Widget _buildLoginForm() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 30),
-      child: Column(
-        children: [
-          _buildTextField(
-            controller: _loginEmailController,
-            hint: 'Email',
-            icon: Icons.email_outlined,
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 16),
-          _buildTextField(
-            controller: _loginPasswordController,
-            hint: 'Password',
-            icon: Icons.lock_outline,
-            obscure: _obscurePassword,
-            suffixIcon: IconButton(
-              icon: Icon(
-                _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                color: Colors.white54,
-              ),
-              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+  Future<void> _entrar() async {
+    if (!_form.currentState!.validar()) return;
+    final erro = await context.read<UserProvider>().login(_email.text.trim(), _password.text);
+    if (erro != null && mounted) avisar(context, erro);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Formulario(
+      key: _form,
+      child: AutofillGroup(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(labelText: 'Email'),
+              validator: _erroDoEmail,
             ),
-          ),
-          const SizedBox(height: 30),
-          Consumer<UserProvider>(
-            builder: (context, userProvider, _) {
-              return SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: userProvider.isLoading ? null : _handleLogin,
-                  style: customButtonStyleForms(context),
-                  child: userProvider.isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'Entrar',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRegisterForm() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 30),
-      child: Column(
-        children: [
-          _buildTextField(
-            controller: _registerNameController,
-            hint: 'Nome completo',
-            icon: Icons.person_outline,
-          ),
-          const SizedBox(height: 12),
-          _buildTextField(
-            controller: _registerEmailController,
-            hint: 'Email',
-            icon: Icons.email_outlined,
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 12),
-          _buildTextField(
-            controller: _registerPhoneController,
-            hint: 'Telefone (opcional)',
-            icon: Icons.phone_outlined,
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 12),
-          GestureDetector(
-            onTap: _selectDate,
-            child: AbsorbPointer(
-              child: _buildTextField(
-                controller: _registerBirthDateController,
-                hint: 'Data de nascimento',
-                icon: Icons.calendar_today_outlined,
-              ),
+            const SizedBox(height: 16),
+            _CampoPassword(
+              controlador: _password,
+              autofill: AutofillHints.password,
+              terminar: _entrar,
+              validar: (t) => (t ?? '').isEmpty ? 'Escreve a password' : null,
             ),
-          ),
-          const SizedBox(height: 12),
-          _buildTextField(
-            controller: _registerPasswordController,
-            hint: 'Password',
-            icon: Icons.lock_outline,
-            obscure: true,
-          ),
-          const SizedBox(height: 12),
-          _buildTextField(
-            controller: _registerConfirmPasswordController,
-            hint: 'Confirmar password',
-            icon: Icons.lock_outline,
-            obscure: true,
-          ),
-          const SizedBox(height: 24),
-          Consumer<UserProvider>(
-            builder: (context, userProvider, _) {
-              return SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: userProvider.isLoading ? null : _handleRegister,
-                  style: customButtonStyleForms(context),
-                  child: userProvider.isLoading
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text(
-                          'Criar conta',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-        ],
+            const SizedBox(height: 24),
+            _BotaoEnviar(texto: 'Entrar', enviar: _entrar),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hint,
-    required IconData icon,
-    bool obscure = false,
-    Widget? suffixIcon,
-    TextInputType? keyboardType,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      keyboardType: keyboardType,
-      style: const TextStyle(color: Colors.white),
-      cursorColor: Colors.white,
-      decoration: inputDecoration(
-        labelText: hint,
-      ).copyWith(
-        prefixIcon: Icon(icon, color: Colors.white54),
-        suffixIcon: suffixIcon,
+class _Registar extends StatefulWidget {
+  const _Registar();
+
+  @override
+  State<_Registar> createState() => _RegistarState();
+}
+
+class _RegistarState extends State<_Registar> with AutomaticKeepAliveClientMixin {
+  final _form = GlobalKey<FormularioState>();
+  final _nome = TextEditingController();
+  final _email = TextEditingController();
+  final _telefone = TextEditingController();
+  final _nascimento = TextEditingController();
+  final _password = TextEditingController();
+  DateTime? _data;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void dispose() {
+    for (final c in [_nome, _email, _telefone, _nascimento, _password]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _escolherData() async {
+    final hoje = DateTime.now();
+    final data = await showDatePicker(
+      context: context,
+      // Years first: nobody was born this month
+      initialDatePickerMode: DatePickerMode.year,
+      initialDate: _data ?? DateTime(hoje.year - 20, hoje.month),
+      firstDate: DateTime(1920),
+      lastDate: hoje,
+      helpText: 'Data de nascimento',
+    );
+    if (data == null) return;
+    _data = data;
+    _nascimento.text = DateFormat('dd/MM/yyyy').format(data);
+  }
+
+  Future<void> _registar() async {
+    if (!_form.currentState!.validar()) return;
+    final erro = await context.read<UserProvider>().register(
+      nome: _nome.text.trim(),
+      email: _email.text.trim(),
+      password: _password.text,
+      dataNascimento: DateFormat('yyyy-MM-dd').format(_data!),
+      numTele: _telefone.text.trim().isEmpty ? null : _telefone.text.trim(),
+    );
+    if (erro != null && mounted) avisar(context, erro);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Formulario(
+      key: _form,
+      child: AutofillGroup(
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            TextFormField(
+              controller: _nome,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.name],
+              decoration: const InputDecoration(labelText: 'Nome'),
+              validator: (t) => (t ?? '').trim().length < 2 ? 'Indica o teu nome' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(labelText: 'Email'),
+              validator: _erroDoEmail,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _nascimento,
+              readOnly: true,
+              onTap: _escolherData,
+              decoration: const InputDecoration(
+                labelText: 'Data de nascimento',
+                suffixIcon: Icon(Icons.calendar_today_outlined),
+              ),
+              validator: (_) => _data == null ? 'Indica a data de nascimento' : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _telefone,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              decoration: const InputDecoration(labelText: 'Telefone (opcional)'),
+            ),
+            const SizedBox(height: 16),
+            _CampoPassword(
+              controlador: _password,
+              autofill: AutofillHints.newPassword,
+              ajuda: '8 caracteres ou mais, com maiúscula, minúscula, algarismo e símbolo.',
+              terminar: _registar,
+              validar: (t) => erroDaPassword(t ?? ''),
+            ),
+            const SizedBox(height: 24),
+            _BotaoEnviar(texto: 'Criar conta', enviar: _registar),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Password that can be shown, which replaces typing it twice.
+class _CampoPassword extends StatefulWidget {
+  final TextEditingController controlador;
+  final String autofill;
+  final String? ajuda;
+  final VoidCallback terminar;
+  final FormFieldValidator<String> validar;
+
+  const _CampoPassword({
+    required this.controlador,
+    required this.autofill,
+    required this.terminar,
+    required this.validar,
+    this.ajuda,
+  });
+
+  @override
+  State<_CampoPassword> createState() => _CampoPasswordState();
+}
+
+class _CampoPasswordState extends State<_CampoPassword> {
+  bool _escondida = true;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    controller: widget.controlador,
+    obscureText: _escondida,
+    autofillHints: [widget.autofill],
+    onFieldSubmitted: (_) => widget.terminar(),
+    decoration: InputDecoration(
+      labelText: 'Password',
+      helperText: widget.ajuda,
+      suffixIcon: IconButton(
+        tooltip: _escondida ? 'Mostrar password' : 'Esconder password',
+        icon: Icon(_escondida ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+        onPressed: () => setState(() => _escondida = !_escondida),
+      ),
+    ),
+    validator: widget.validar,
+  );
+}
+
+class _BotaoEnviar extends StatelessWidget {
+  final String texto;
+  final VoidCallback enviar;
+
+  const _BotaoEnviar({required this.texto, required this.enviar});
+
+  @override
+  Widget build(BuildContext context) {
+    final aTrabalhar = context.watch<UserProvider>().isLoading;
+    return FilledButton(
+      onPressed: aTrabalhar ? null : enviar,
+      child:
+          aTrabalhar
+              ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'A enviar'),
+              )
+              : Text(texto),
     );
   }
 }

@@ -10,27 +10,27 @@ void main() {
         'email': 'test@example.com',
         'data_nascimento': '2000-01-01',
         'level': 2.0,
-        'xp': 150
+        'xp': 150,
       };
 
       final jogador = Jogador.fromJson(json);
 
-      expect(jogador.nivel, 2.0);
+      expect(jogador.nivel, 2);
       expect(jogador.xp, 150);
     });
 
     test('Should calculate progress to next level', () {
       // Level 1: 1-99 XP
       // Level 2: 100-399 XP (Base 100, Next Base 400) -> Delta 300
-      
+
       // Case 1: Just leveled up to Level 2 (100 XP)
       var jogador = Jogador(
-        id: 1, 
-        nome: '', 
+        id: 1,
+        nome: '',
         email: '',
         dataNascimento: DateTime(2000),
-        nivel: 2.0,
-        xp: 100
+        nivel: 2,
+        xp: 100,
       );
       // Progress = (100 - 100) / 300 = 0.0
       expect(jogador.progressToNextLevel, 0.0);

@@ -1,464 +1,231 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:sports_link/controllers/user_provider.dart';
 import 'package:sports_link/models/jogador.dart';
+import 'package:sports_link/models/partida.dart';
+import 'package:sports_link/screens/editar_perfil.dart';
+import 'package:sports_link/screens/list_amigos_page.dart';
+import 'package:sports_link/screens/settings_help.dart';
+import 'package:sports_link/services/api_service.dart';
+import 'package:sports_link/styles/tema.dart';
+import 'package:sports_link/utils/formatos.dart';
+import 'package:sports_link/widgets/estados.dart';
 
-import 'package:sports_link/models/desportos.dart';
-import 'package:sports_link/models/utilizador.dart';
-import 'package:sports_link/screens/historico_page.dart';
-import 'package:sports_link/screens/pagina_conquistas.dart';
-import 'package:sports_link/styles/carouselbg.dart';
-import 'package:sports_link/styles/custom_appbar.dart';
-import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
+/// The signed-in user's own profile.
+class PerfilPage extends StatelessWidget {
+  const PerfilPage({super.key});
 
-class PerfilPage extends StatefulWidget {
-  final Utilizador user;
-
-  const PerfilPage({super.key, required this.user});
+  Future<({Jogador jogador, int jogadas, int amigos})> _carregar() async {
+    final api = ApiService();
+    final [perfil, partidas, amigos] = await Future.wait<dynamic>([
+      api.getCurrentUser(),
+      api.getPartidas(minhas: true),
+      api.getAmigos(),
+    ]);
+    return (
+      jogador: Jogador.fromJson(perfil),
+      jogadas: lerPartidas(partidas).where((p) => p.estado == EstadoPartida.terminada).length,
+      amigos: (amigos as List).length,
+    );
+  }
 
   @override
-  State<PerfilPage> createState() => _PerfilPageState();
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Perfil'),
+      actions: [
+        IconButton(
+          tooltip: 'Editar perfil',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () => _abrir(context, const EditarPerfilPage()),
+        ),
+        IconButton(
+          tooltip: 'Definições',
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: () => _abrir(context, const DefinicoesPage()),
+        ),
+      ],
+    ),
+    body: Carregador(
+      carregar: _carregar,
+      construir: (context, dados) {
+        // Shows an edit at once, before the lists load again
+        final eu = context.watch<UserProvider>().user;
+        final jogador = dados.jogador;
+        return ListView(
+          padding: const EdgeInsets.all(margem),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            CabecalhoJogador(jogador),
+            const SizedBox(height: 24),
+            Nivel(jogador),
+            const SizedBox(height: 24),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(child: _Numero(dados.jogadas, 'partida jogada', 'partidas jogadas')),
+                Expanded(
+                  child: _Numero(
+                    dados.amigos,
+                    'amigo',
+                    'amigos',
+                    onTap: () => _abrir(context, const ListAmigosPage()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            SobreJogador(eu ?? jogador, proprio: true),
+          ],
+        );
+      },
+    ),
+  );
+
+  static void _abrir(BuildContext context, Widget ecra) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ecra));
 }
 
-class _PerfilPageState extends State<PerfilPage> {
-  final GlobalKey notificationButtonKey = GlobalKey();
-  bool isDropdownOpen = false;
+class CabecalhoJogador extends StatelessWidget {
+  final Jogador jogador;
 
-  double progress = 0.0; // Progresso atual do nível
+  const CabecalhoJogador(this.jogador, {super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true,
-      extendBodyBehindAppBar: true,
-      body: SafeArea(
-        child: Stack(
+  Widget build(BuildContext context) => Row(
+    children: [
+      Avatar(jogador.nome, raio: 32),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Carouselbg(),
-            if (isDropdownOpen)
-              ModalBarrier(
-                color: Colors.black45,
-                dismissible: true,
-                onDismiss: () => setState(() => isDropdownOpen = false),
-              ),
-            Scaffold(
-              backgroundColor: Colors.transparent,
-              appBar: CustomAppBar(
-                notificationButtonKey: notificationButtonKey,
-                onNotificationPressed: (context) => dpd.showNotificationDropdown(context, notificationButtonKey, widget.user),
-                onMenuPressed: dpd.toggleDropdownOverlay,
-              ),
-              body: Column(
-                children: [
-                  const SizedBox(height: 40),
-                  _buildProfileHeader(),
-                  if (widget.user is Jogador) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8.0, bottom: 2.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.circle,
-                            color: (widget.user as Jogador).isOnline ? Colors.green : Colors.grey,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            (widget.user as Jogador).isOnline ? 'Online' : 'Offline',
-                            style: TextStyle(
-                              color: (widget.user as Jogador).isOnline ? Colors.green : Colors.grey,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          if ((widget.user as Jogador).isInPartida) ...[
-                            const SizedBox(width: 16),
-                            Icon(Icons.sports_soccer, color: Colors.orange, size: 16),
-                            const SizedBox(width: 4),
-                            const Text(
-                              'Em partida',
-                              style: TextStyle(
-                                color: Colors.orange,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Text(
-                    widget.user.nome, // Nome dinâmico
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildInfoCards(),
-                  const SizedBox(height: 16),
-                  _buildLevelProgress(), // Adicionada a barra de progresso do nível
-                  const SizedBox(height: 16),
-                  Expanded(child: _buildProfileDetails()),
-                ],
-              ),
-            ),
+            Text(jogador.nome, style: Theme.of(context).textTheme.headlineSmall),
+            if (jogador.nacionalidade?.isNotEmpty ?? false)
+              Text(jogador.nacionalidade!, style: Theme.of(context).textTheme.bodyMedium),
           ],
         ),
       ),
-    );
-  }
+    ],
+  );
+}
 
-  Widget _buildProfileHeader() {
-    return Center(
-      child: Stack(
-        children: [
-          const CircleAvatar(
-            radius: 55,
-            backgroundColor: Colors.black,
-            child: CircleAvatar(
-              radius: 50,
-              backgroundColor: Color.fromARGB(186, 255, 255, 255),
-              child: Icon(Icons.person, size: 80, color: Colors.black),
-            ),
-          ),
-          Positioned(
-            bottom: 0,
-            right: 0,
-            child: GestureDetector(
-              onTap: () {
-                // popup menu para editar foto de perfil
-                showModalBottomSheet(
-                  context: context,
-                  builder: (context) {
-                    return SizedBox(
-                      height: 200,
-                      child: Column(
-                        children: [
-                          ListTile(
-                            leading: const Icon(Icons.camera_alt),
-                            title: const Text('Tirar Foto'),
-                            onTap: () {
-                              // Lógica para tirar foto
-                              Navigator.pop(context);
-                            },
-                          ),
-                          ListTile(
-                            leading: const Icon(Icons.photo),
-                            title: const Text('Escolher da Galeria'),
-                            onTap: () {
-                              // Lógica para escolher da galeria
-                              Navigator.pop(context);
-                            },
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.orange,
-                ),
-                child: const Icon(Icons.edit, size: 20, color: Colors.white),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+/// Level and how close the next one is.
+class Nivel extends StatelessWidget {
+  final Jogador jogador;
 
-  Widget _buildInfoCards() {
-    final user = widget.user;
-    int jogos = (user is Jogador) ? user.partidas.length : 0;
-    int amigos = (user is Jogador) ? user.amigos.length : 0;
-    double rating = (user is Jogador) ? user.mediaAvaliacoes : 0.0;
+  const Nivel(this.jogador, {super.key});
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _InfoCard(value: jogos.toString(), label: 'Jogos'),
-          _InfoCard(value: amigos.toString(), label: 'Amigos'),
-          _InfoCard(value: rating.toStringAsFixed(1), label: 'Rating'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLevelProgress() {
-    final user = widget.user;
-    if (user is Jogador) {
-      return Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'Nível: ${user.nivel.toInt()}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                '(${user.xp} XP)',
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Colors.white70,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: LinearProgressIndicator(
-                value: user.progressToNextLevel,
-                backgroundColor: Colors.grey[300],
-                color: Colors.orange,
-                minHeight: 10,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-    return const SizedBox.shrink();
-  }
-
-  Widget _buildProfileDetails() {
-    final user = widget.user;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildEditableSectionTitle('Características'),
-          const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color.fromARGB(160, 0, 0, 0),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (user is Jogador) ...[
-                  _DetailText(title: 'Idade', value: '${user.idade ?? 0} anos'),
-                  const SizedBox(height: 6),
-                  _DetailText(
-                    title: 'Peso',
-                    value: '${user.peso?.toStringAsFixed(1) ?? "N/A"} Kg',
-                  ),
-                  const SizedBox(height: 6),
-                  _DetailText(
-                    title: 'Altura',
-                    value: '${user.altura?.toStringAsFixed(2) ?? "N/A"} m',
-                  ),
-                  const SizedBox(height: 6),
-                  _DetailText(
-                    title: 'Desporto(s) Favorito(s)',
-                    value: user.desportos.map((d) => d.nome).join(', '),
-                  ),
-                ],
-                if (user is Jogador && user.isArrendador) ...[
-                  const SizedBox(height: 6),
-                  _DetailText(
-                    title: 'Número de Campos',
-                    value: user.perfilArrendador!.camposPrivados.length.toString(),
-                  ),
-                  const SizedBox(height: 6),
-                  _DetailText(
-                    title: 'Campos Associados',
-                    value: user.perfilArrendador!.camposPrivados
-                        .map((campo) => campo.nome)
-                        .join(', '),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _buildEditableSectionTitle('Descrição'),
-          const SizedBox(height: 10),
-          Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Descrição',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.orange,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    (user as Jogador).descricao ?? "Sem descrição.",
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: Colors.black,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          _OrangeButton(
-            icon: Icons.history,
-            label: 'Histórico Partidas',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const HistoricoPage(),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          _OrangeButton(
-            icon: Icons.adjust_sharp,
-            label: 'Conquistas',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const PaginaConquistas(conquistas: []),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEditableSectionTitle(String title) {
-    return Row(
+  @override
+  Widget build(BuildContext context) {
+    final texto = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
-            ),
-          ),
+        Text('Nível ${jogador.nivel}', style: texto.titleLarge),
+        const SizedBox(height: 8),
+        Medidor(jogador.progressToNextLevel),
+        const SizedBox(height: 8),
+        Text(
+          'Faltam ${jogador.xpProximoNivel - jogador.xp} XP para o nível ${jogador.nivel + 1}',
+          style: texto.bodyMedium,
         ),
-        const Icon(Icons.edit, color: Colors.orange),
+        Text(
+          'Cada partida jogada com outros vale 50 XP.',
+          style: texto.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
       ],
     );
   }
 }
 
-class _InfoCard extends StatelessWidget {
-  final String value;
-  final String label;
+class _Numero extends StatelessWidget {
+  final int numero;
+  final String um, varios;
+  final VoidCallback? onTap;
 
-  const _InfoCard({required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 80,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.grey[300],
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 5),
-          Text(label, style: const TextStyle(fontSize: 14)),
-        ],
-      ),
-    );
-  }
-}
-
-class _DetailText extends StatelessWidget {
-  final String title;
-  final String value;
-
-  const _DetailText({required this.title, required this.value});
+  const _Numero(this.numero, this.um, this.varios, {this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      '$title: $value',
-      style: const TextStyle(color: Colors.white, fontSize: 14),
-    );
-  }
-}
-
-class _OrangeButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  const _OrangeButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: 55,
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.orange,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        onPressed: onPressed,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: Colors.black, size: 28),
-            const SizedBox(width: 10),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: onTap != null,
+    label: plural(numero, um, varios),
+    excludeSemantics: true,
+    onTap: onTap,
+    child: Card(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$numero', style: Theme.of(context).textTheme.headlineMedium),
+                    Text(numero == 1 ? um : varios),
+                  ],
+                ),
               ),
-            ),
-          ],
+              if (onTap != null) const Icon(Icons.chevron_right),
+            ],
+          ),
         ),
       ),
+    ),
+  );
+}
+
+/// What the player wrote about themselves, body measures and achievements.
+class SobreJogador extends StatelessWidget {
+  final Jogador jogador;
+  final bool proprio;
+
+  const SobreJogador(this.jogador, {super.key, this.proprio = false});
+
+  static String _decimal(double n, int casas) =>
+      n.toStringAsFixed(casas).replaceAll('.', ',').replaceFirst(RegExp(r',0+$'), '');
+
+  @override
+  Widget build(BuildContext context) {
+    final texto = Theme.of(context).textTheme;
+    final descricao = jogador.descricao?.trim() ?? '';
+    final factos = [
+      if (jogador.idade != null) plural(jogador.idade!, 'ano', 'anos'),
+      if (jogador.altura != null) '${_decimal(jogador.altura!, 2)} m',
+      if (jogador.peso != null) '${_decimal(jogador.peso!, 1)} kg',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (descricao.isNotEmpty || proprio) ...[
+          Text('Sobre', style: texto.titleLarge),
+          const SizedBox(height: 8),
+          Text(
+            descricao.isNotEmpty
+                ? descricao
+                : 'Diz aos outros jogadores em que posição jogas e quando costumas jogar.',
+            style: texto.bodyLarge,
+          ),
+        ],
+        if (factos.isNotEmpty) ...[
+          Detalhe(Icons.person_outline, factos.join(' · ')),
+          if (proprio) const Detalhe(Icons.lock_outline, 'Só tu vês a idade, a altura e o peso'),
+        ],
+        if (jogador.conquistas.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text('Conquistas', style: texto.titleLarge),
+          for (final c in jogador.conquistas)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.emoji_events_outlined, color: Colors.orange),
+              title: Text(c.nome),
+              subtitle: Text(c.descricao),
+            ),
+        ],
+      ],
     );
   }
 }

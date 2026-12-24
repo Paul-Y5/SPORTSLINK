@@ -48,20 +48,11 @@ class PaymentService {
   /// Create a payment intent for a reservation
   ///
   /// Returns the client secret for the Stripe payment sheet
-  Future<PaymentIntentResult> createPaymentIntent({
-    required int reservaId,
-    double? amount,
-  }) async {
+  Future<PaymentIntentResult> createPaymentIntent({required int reservaId, double? amount}) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/payments/create-intent'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $_authToken',
-      },
-      body: jsonEncode({
-        'reserva_id': reservaId,
-        if (amount != null) 'amount': amount,
-      }),
+      headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $_authToken'},
+      body: jsonEncode({'reserva_id': reservaId, if (amount != null) 'amount': amount}),
     );
 
     if (response.statusCode == 200) {
@@ -107,9 +98,7 @@ class PaymentService {
   Future<PaymentStatus> getPaymentStatus(int paymentId) async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/payments/$paymentId'),
-      headers: {
-        'Authorization': 'Bearer $_authToken',
-      },
+      headers: {'Authorization': 'Bearer $_authToken'},
     );
 
     if (response.statusCode == 200) {
@@ -124,9 +113,7 @@ class PaymentService {
   Future<void> requestRefund(int paymentId) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/payments/$paymentId/refund'),
-      headers: {
-        'Authorization': 'Bearer $_authToken',
-      },
+      headers: {'Authorization': 'Bearer $_authToken'},
     );
 
     if (response.statusCode != 200) {
@@ -153,16 +140,10 @@ class PaymentService {
           message: 'Payment successful',
         );
       } else {
-        return PaymentResult(
-          success: false,
-          message: 'Payment cancelled',
-        );
+        return PaymentResult(success: false, message: 'Payment cancelled');
       }
     } on PaymentException catch (e) {
-      return PaymentResult(
-        success: false,
-        message: e.message,
-      );
+      return PaymentResult(success: false, message: e.message);
     }
   }
 }
@@ -231,11 +212,7 @@ class PaymentResult {
   final int? paymentId;
   final String message;
 
-  PaymentResult({
-    required this.success,
-    this.paymentId,
-    required this.message,
-  });
+  PaymentResult({required this.success, this.paymentId, required this.message});
 }
 
 /// Payment exception

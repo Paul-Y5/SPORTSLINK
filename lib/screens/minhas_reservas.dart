@@ -1,140 +1,57 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:sports_link/controllers/navegacao.dart';
 import 'package:sports_link/models/reserva.dart';
-import 'package:sports_link/services/api_service.dart';
+import 'package:sports_link/services/reservas.dart';
+import 'package:sports_link/styles/tema.dart';
+import 'package:sports_link/widgets/card_reserva.dart';
+import 'package:sports_link/widgets/estados.dart';
 
-/// The user's bookings, most recent day first, with the option to cancel.
-class MinhasReservasPage extends StatefulWidget {
+/// The user's bookings: the next ones first, then the past and cancelled.
+class MinhasReservasPage extends StatelessWidget {
   const MinhasReservasPage({super.key});
 
   @override
-  State<MinhasReservasPage> createState() => _MinhasReservasPageState();
-}
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Reservas')),
+    body: Carregador<List<ReservaComCampo>>(carregar: carregarReservas, construir: _construir),
+  );
 
-class _MinhasReservasPageState extends State<MinhasReservasPage> {
-  final ApiService _api = ApiService();
-  List<Reserva>? _reservas;
-  final Map<int, String> _campos = {};
-  String? _erro;
-
-  @override
-  void initState() {
-    super.initState();
-    _carregar();
-  }
-
-  Future<void> _carregar() async {
-    try {
-      final reservas = [for (final json in await _api.getReservas()) Reserva.fromJson(json)];
-      final porCarregar = {for (final r in reservas) r.campoId}.difference(_campos.keys.toSet());
-      await Future.wait(porCarregar.map((id) async {
-        _campos[id] = (await _api.getCampo(id))['nome'] as String;
-      }));
-      if (mounted) {
-        setState(() {
-          _reservas = reservas;
-          _erro = null;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _erro = mensagemDeErro(e));
-    }
-  }
-
-  Future<void> _cancelar(Reserva reserva) async {
-    final confirmado = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cancelar reserva?'),
-        content: Text('${_campos[reserva.campoId]}, ${_quando(reserva)}'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Manter')),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sim, cancelar', style: TextStyle(color: Colors.red)),
+  Widget _construir(BuildContext context, List<ReservaComCampo> reservas) {
+    final vazio = EstadoVazio(
+      icone: Icons.event_outlined,
+      titulo: 'Não tens reservas marcadas',
+      texto: 'Escolhe um campo, vê as horas livres e reserva.',
+      acao: FilledButton(
+        onPressed: () => context.read<Navegacao>().abrir(context, Separador.campos),
+        child: const Text('Procurar campos'),
+      ),
+    );
+    if (reservas.isEmpty) return ListaVazia(child: vazio);
+    final agora = DateTime.now();
+    bool ativa(ReservaComCampo r) =>
+        r.reserva.estado != EstadoReserva.cancelada && r.reserva.fim.isAfter(agora);
+    final proximas =
+        reservas.where(ativa).toList()
+          ..sort((a, b) => a.reserva.inicio.compareTo(b.reserva.inicio));
+    final outras =
+        reservas.where((r) => !ativa(r)).toList()
+          ..sort((a, b) => b.reserva.inicio.compareTo(a.reserva.inicio));
+    return ListView(
+      padding: const EdgeInsets.all(margem),
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        if (proximas.isEmpty) vazio,
+        for (final r in proximas)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: CardReserva(r)),
+        if (outras.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text('Anteriores e canceladas', style: Theme.of(context).textTheme.titleMedium),
           ),
-        ],
-      ),
-    );
-    if (confirmado != true) return;
-    try {
-      await _api.cancelReserva(reserva.id);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensagemDeErro(e))));
-      }
-    }
-    await _carregar();
-  }
-
-  static String _quando(Reserva r) =>
-      '${DateFormat('dd/MM/yyyy').format(r.data)}, ${r.horaInicio} às ${r.horaFim}';
-
-  static bool _porComecar(Reserva r) =>
-      DateTime.parse('${DateFormat('yyyy-MM-dd').format(r.data)} ${r.horaInicio}')
-          .isAfter(DateTime.now());
-
-  @override
-  Widget build(BuildContext context) {
-    final reservas = _reservas;
-    return Scaffold(
-      appBar: AppBar(title: const Text('As minhas reservas')),
-      body: _erro != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_erro!),
-                  const SizedBox(height: 12),
-                  ElevatedButton(onPressed: _carregar, child: const Text('Tentar de novo')),
-                ],
-              ),
-            )
-          : reservas == null
-              ? const Center(child: CircularProgressIndicator(color: Colors.orange))
-              : reservas.isEmpty
-                  ? const Center(child: Text('Ainda não tens reservas.'))
-                  : RefreshIndicator(
-                      onRefresh: _carregar,
-                      child: ListView(
-                        padding: const EdgeInsets.all(12),
-                        children: [for (final r in reservas) _buildReserva(r)],
-                      ),
-                    ),
-    );
-  }
-
-  Widget _buildReserva(Reserva r) {
-    final estado = toBeginningOfSentenceCase(r.estado.name);
-    final total = r.totalPagamento == null ? '' : ' · ${r.totalPagamento!.toStringAsFixed(2)}€';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _campos[r.campoId] ?? '',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: Colors.orange,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(_quando(r)),
-            Text('$estado$total'),
-            if (r.canCancel && _porComecar(r))
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => _cancelar(r),
-                  child: const Text('Cancelar reserva', style: TextStyle(color: Colors.redAccent)),
-                ),
-              ),
-          ],
-        ),
-      ),
+        for (final r in outras)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: CardReserva(r)),
+      ],
     );
   }
 }

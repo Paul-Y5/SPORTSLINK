@@ -27,8 +27,8 @@ List<VagaInicio> vagasDoDia(
   List<(String, String)> ocupadas, {
   String? depoisDe,
 }) {
-  bool livre(int inicio) => !ocupadas.any((o) =>
-      paraMinutos(o.$1) < inicio + 60 && paraMinutos(o.$2) > inicio);
+  bool livre(int inicio) =>
+      !ocupadas.any((o) => paraMinutos(o.$1) < inicio + 60 && paraMinutos(o.$2) > inicio);
 
   final vagas = <VagaInicio>[];
   for (final horario in horarios) {

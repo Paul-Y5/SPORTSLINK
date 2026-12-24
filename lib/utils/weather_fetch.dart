@@ -1,21 +1,15 @@
 import 'dart:convert';
 
-import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-/// Current weather from Open-Meteo, which needs no API key (free for non-commercial use).
-class WeatherFetch {
-  Future<String> getCityFromCoordinates(double latitude, double longitude) async {
-    try {
-      final placemarks = await placemarkFromCoordinates(latitude, longitude);
-      return placemarks.first.locality ?? 'Localização atual';
-    } catch (_) {
-      return 'Localização atual';
-    }
-  }
+/// Current weather and whether it suits playing outdoors.
+typedef Tempo = ({String descricao, IconData icone, bool bomParaJogar});
 
-  Future<Map<String, String>> fetchWeather(double latitude, double longitude) async {
+/// Weather from Open-Meteo, which needs no API key (free for non-commercial use).
+class WeatherFetch {
+  /// Null when the weather is not available: it is only a hint, not worth an error.
+  Future<Tempo?> fetchWeather(double latitude, double longitude) async {
     // Two decimals (about 1 km) are enough for the weather and keep the exact place private
     final url = Uri.https('api.open-meteo.com', '/v1/forecast', {
       'latitude': latitude.toStringAsFixed(2),
@@ -26,60 +20,30 @@ class WeatherFetch {
 
     try {
       final response = await http.get(url);
-      if (response.statusCode != 200) {
-        return {'weatherStatus': 'Erro ao carregar tempo', 'weatherFeedback': ''};
-      }
+      if (response.statusCode != 200) return null;
       final current = jsonDecode(response.body)['current'];
       final temp = (current['temperature_2m'] as num).toDouble();
       final wind = (current['wind_speed_10m'] as num).toDouble();
       final code = current['weather_code'] as int;
-
-      final bom = temp > 0 && temp < 30 && code <= 3 && wind < 10;
-      return {
-        'weatherStatus': '${temp.toStringAsFixed(0)}°C, ${_descricao(code)}',
-        'weatherFeedback': bom
-            ? '✅ Está ótimo para jogar ao ar livre!'
-            : '⚠️ Hoje talvez seja melhor jogar num local coberto.',
-      };
+      final (texto, icone) = _descricao(code);
+      return (
+        descricao: '${temp.round()} °C, $texto',
+        icone: icone,
+        bomParaJogar: temp > 0 && temp < 30 && code <= 3 && wind < 10,
+      );
     } catch (_) {
-      return {'weatherStatus': 'Erro de conexão', 'weatherFeedback': ''};
+      return null;
     }
   }
 
   /// WMO weather codes, grouped.
-  String _descricao(int code) => switch (code) {
-        0 => 'Céu limpo',
-        1 || 2 => 'Pouco nublado',
-        3 => 'Nublado',
-        45 || 48 => 'Nevoeiro',
-        >= 71 && <= 77 || 85 || 86 => 'Neve',
-        >= 95 => 'Trovoada',
-        _ => 'Chuva',
-      };
-
-  Future<Map<String, String>> getLocationAndFetchWeather() async {
-    try {
-      final permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        return {
-          'weatherStatus': 'Permissão de localização negada.',
-          'weatherFeedback': '⚠️ Não foi possível obter a localização.',
-        };
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
-      );
-      return {
-        ...await fetchWeather(position.latitude, position.longitude),
-        'city': await getCityFromCoordinates(position.latitude, position.longitude),
-      };
-    } catch (_) {
-      return {
-        'weatherStatus': 'Erro ao obter localização.',
-        'weatherFeedback': '⚠️ Não foi possível determinar o clima.',
-      };
-    }
-  }
+  (String, IconData) _descricao(int code) => switch (code) {
+    0 => ('céu limpo', Icons.wb_sunny_outlined),
+    1 || 2 => ('pouco nublado', Icons.wb_cloudy_outlined),
+    3 => ('nublado', Icons.cloud_outlined),
+    45 || 48 => ('nevoeiro', Icons.foggy),
+    >= 71 && <= 77 || 85 || 86 => ('neve', Icons.ac_unit),
+    >= 95 => ('trovoada', Icons.thunderstorm_outlined),
+    _ => ('chuva', Icons.water_drop_outlined),
+  };
 }

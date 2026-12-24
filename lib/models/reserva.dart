@@ -1,9 +1,5 @@
 /// Reservation state enumeration matching backend.
-enum EstadoReserva {
-  pendente,
-  confirmada,
-  cancelada,
-}
+enum EstadoReserva { pendente, confirmada, cancelada }
 
 /// Reservation model compatible with backend API.
 class Reserva {
@@ -14,7 +10,7 @@ class Reserva {
   final String horaInicio;
   final String horaFim;
   final double? totalPagamento;
-  EstadoReserva estado;
+  final EstadoReserva estado;
   final String? descricao;
   final DateTime? createdAt;
 
@@ -43,9 +39,7 @@ class Reserva {
       totalPagamento: (json['total_pagamento'] as num?)?.toDouble(),
       estado: _parseEstado(json['estado'] as String?),
       descricao: json['descricao'] as String?,
-      createdAt: json['created_at'] != null 
-          ? DateTime.parse(json['created_at']) 
-          : null,
+      createdAt: json['created_at'] != null ? DateTime.parse(json['created_at']) : null,
     );
   }
 
@@ -61,25 +55,16 @@ class Reserva {
     }
   }
 
-  /// Convert to JSON for API requests
-  Map<String, dynamic> toJson() {
-    return {
-      'campo_id': campoId,
-      'data': data.toIso8601String().split('T')[0],
-      'hora_inicio': horaInicio,
-      'hora_fim': horaFim,
-      'descricao': descricao,
-    };
-  }
+  DateTime get inicio => _as(horaInicio);
+  DateTime get fim => _as(horaFim);
 
-  /// Check if reservation is paid
-  bool get isPaid => estado == EstadoReserva.confirmada;
+  DateTime _as(String hora) => DateTime(
+    data.year,
+    data.month,
+    data.day,
+    int.parse(hora.substring(0, 2)),
+    int.parse(hora.substring(3, 5)),
+  );
 
-  /// Check if reservation can be cancelled
-  bool get canCancel => estado == EstadoReserva.pendente;
-
-  @override
-  String toString() {
-    return 'Reserva{id: $id, campoId: $campoId, data: $data, estado: $estado}';
-  }
+  bool get podeCancelar => estado == EstadoReserva.pendente && inicio.isAfter(DateTime.now());
 }

@@ -1,227 +1,161 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:sports_link/controllers/controller_dropdown.dart' as dpd;
-import 'package:sports_link/models/jogador.dart';
 import 'package:sports_link/controllers/user_provider.dart';
-import 'package:sports_link/screens/perfil_page.dart';
+import 'package:sports_link/models/jogador.dart';
+import 'package:sports_link/screens/jogador_page.dart';
 import 'package:sports_link/services/api_service.dart';
-import 'package:sports_link/styles/carouselbg.dart';
-import 'package:sports_link/styles/custom_appbar.dart';
+import 'package:sports_link/styles/tema.dart';
+import 'package:sports_link/widgets/estados.dart';
 
-class ListAmigosPage extends StatefulWidget {
+class ListAmigosPage extends StatelessWidget {
   const ListAmigosPage({super.key});
 
-  @override
-  State<ListAmigosPage> createState() => _ListAmigosPageState();
-}
-
-class _ListAmigosPageState extends State<ListAmigosPage> {
-  final GlobalKey notificationButtonKey = GlobalKey();
-  final ApiService _apiService = ApiService();
-  
-  List<Jogador> amigos = [];
-  bool isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAmigos();
-  }
-  
-  Future<void> _loadAmigos() async {
-    try {
-      final amigosData = await _apiService.getAmigos();
-      setState(() {
-        amigos = amigosData.map((json) => Jogador.fromJson(json)).toList();
-        isLoading = false;
-      });
-    } catch (e) {
-      debugPrint('Erro ao carregar amigos: $e');
-      setState(() {
-        isLoading = false;
-      });
-    }
-  }
-
-  void _adicionarAmigo(BuildContext context) {
-    final TextEditingController idController = TextEditingController();
-
-    showDialog(
+  Future<void> _adicionar(BuildContext context) async {
+    final nome = await showDialog<String>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text('Adicionar Amigo'),
-          content: TextField(
-            controller: idController,
-            cursorColor: const Color.fromARGB(255, 0, 0, 0),
-            decoration: const InputDecoration(
-              floatingLabelStyle: TextStyle(color: Color.fromARGB(255, 0, 0, 0)),
-              labelText: 'ID do Amigo',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(8)),
-                borderSide: BorderSide(color: Colors.orange, width: 2),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.all(Radius.circular(8)),
-                borderSide: BorderSide(
-                  color: Colors.orange,
-                  width: 2,
-                ),
-              ),
-            ),
-            keyboardType: TextInputType.number,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
-              child: const Text('Cancelar', style: TextStyle(color: Colors.red)),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final idText = idController.text;
-                if (idText.isNotEmpty) {
-                  final int? idInt = int.tryParse(idText);
-
-                  if (idInt == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('ID inválido. Digite um número.')),
-                    );
-                    return;
-                  }
-
-                  try {
-                    await _apiService.addAmigo(idInt);
-                    await _loadAmigos(); // Reload friends list
-                    
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Amigo com ID $idInt foi adicionado!'),
-                        ),
-                      );
-                      Navigator.of(context).pop();
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Erro ao adicionar amigo: $e')),
-                      );
-                    }
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange,
-              ),
-              child: const Text('Adicionar', 
-                  style: TextStyle(color: Color.fromARGB(255, 0, 0, 0))),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const _AdicionarAmigo(),
     );
+    if (nome != null && context.mounted) avisar(context, '$nome está nos teus amigos.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final currentUser = Provider.of<UserProvider>(context).user;
-
+    final codigo = context.watch<UserProvider>().user?.id;
     return Scaffold(
-      extendBody: true,
-      extendBodyBehindAppBar: true,
-      backgroundColor: Colors.transparent,
-      appBar: CustomAppBar(
-        notificationButtonKey: notificationButtonKey,
-        onNotificationPressed: (context) {
-          if (currentUser != null) {
-            dpd.showNotificationDropdown(
-              context,
-              notificationButtonKey,
-              currentUser,
-            );
-          }
-        },
-        onMenuPressed: (context, items) {
-          dpd.toggleDropdownOverlay(context, items);
-        },
-      ),
-      body: Stack(
-        children: [
-          const Carouselbg(),
-          Padding(
-            padding: const EdgeInsets.only(top: 80),
-            child: isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Colors.orange),
-                  )
-                : amigos.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'Ainda não tens amigos.',
-                          style: TextStyle(fontSize: 16, color: Colors.orange),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: amigos.length,
-                        itemBuilder: (context, index) {
-                          final amigo = amigos[index];
-                          return Card(
-                            margin: const EdgeInsets.symmetric(vertical: 8),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            elevation: 4,
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                backgroundImage: AssetImage(
-                                    amigo.fotoUrl ?? 'assets/default_image.png'),
-                                radius: 25,
-                              ),
-                              title: Text(
-                                amigo.nome,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              subtitle: Text('Nível: ${amigo.nivel ?? 1}'),
-                              trailing: ElevatedButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          PerfilPage(user: amigo),
-                                    ),
-                                  );
-                                },
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.orange,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Ver Perfil',
-                                  style: TextStyle(color: Colors.black),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+      appBar: AppBar(
+        title: const Text('Amigos'),
+        actions: [
+          IconButton(
+            tooltip: 'Adicionar amigo',
+            icon: const Icon(Icons.person_add_outlined),
+            onPressed: () => _adicionar(context),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.orange,
-        onPressed: () => _adicionarAmigo(context),
-        child: const Icon(Icons.person_add, color: Colors.black),
+      body: Column(
+        children: [
+          ListTile(
+            title: Text('O teu código: $codigo'),
+            subtitle: const Text('Dá-o a quem te quiser adicionar.'),
+            trailing: IconButton(
+              tooltip: 'Copiar o código',
+              icon: const Icon(Icons.copy),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: '$codigo'));
+                if (context.mounted) avisar(context, 'Código copiado.');
+              },
+            ),
+          ),
+          const Divider(),
+          Expanded(
+            child: Carregador<List<Jogador>>(
+              carregar:
+                  () async =>
+                      [for (final json in await ApiService().getAmigos()) Jogador.fromJson(json)]
+                        ..sort((a, b) => a.nome.compareTo(b.nome)),
+              construir: _construir,
+            ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _construir(BuildContext context, List<Jogador> amigos) {
+    if (amigos.isEmpty) {
+      return ListaVazia(
+        child: EstadoVazio(
+          icone: Icons.group_outlined,
+          titulo: 'Ainda não tens amigos na lista',
+          texto: 'Pede o código a alguém, ou abre o perfil de quem jogou contigo numa partida.',
+          acao: FilledButton(
+            onPressed: () => _adicionar(context),
+            child: const Text('Adicionar com código'),
+          ),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: margem / 2),
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        for (final a in amigos)
+          ListTile(
+            leading: Avatar(a.nome),
+            title: Text(a.nome),
+            subtitle: a.nacionalidade == null ? null : Text(a.nacionalidade!),
+            trailing: const Icon(Icons.chevron_right),
+            onTap:
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => JogadorPage(id: a.id, nome: a.nome)),
+                ),
+          ),
+      ],
     );
   }
 }
 
+/// Closes with the name of the player who was added.
+class _AdicionarAmigo extends StatefulWidget {
+  const _AdicionarAmigo();
+
+  @override
+  State<_AdicionarAmigo> createState() => _AdicionarAmigoState();
+}
+
+class _AdicionarAmigoState extends State<_AdicionarAmigo> {
+  final _codigo = TextEditingController();
+  String? _erro;
+  bool _aEnviar = false;
+
+  @override
+  void dispose() {
+    _codigo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _adicionar() async {
+    final codigo = int.tryParse(_codigo.text);
+    if (codigo == null) {
+      setState(() => _erro = 'Escreve o código, que é um número');
+      return;
+    }
+    setState(() {
+      _aEnviar = true;
+      _erro = null;
+    });
+    try {
+      final amigo = await ApiService().addAmigo(codigo);
+      if (mounted) Navigator.pop(context, amigo['nome'] as String);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erro = mensagemDeErro(e);
+        _aEnviar = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Adicionar amigo'),
+    content: TextField(
+      controller: _codigo,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      onSubmitted: (_) => _adicionar(),
+      decoration: InputDecoration(
+        labelText: 'Código do amigo',
+        helperText: 'Aparece na lista de amigos de cada jogador.',
+        errorText: _erro,
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+      TextButton(onPressed: _aEnviar ? null : _adicionar, child: const Text('Adicionar')),
+    ],
+  );
+}

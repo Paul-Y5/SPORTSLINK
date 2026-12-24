@@ -2,65 +2,57 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
-import 'package:sports_link/screens/main_page_1.dart';
-import 'package:sports_link/screens/login_page.dart';
+import 'package:sports_link/controllers/localizacao.dart';
+import 'package:sports_link/controllers/navegacao.dart';
 import 'package:sports_link/controllers/user_provider.dart';
-import 'package:sports_link/controllers/partida_ativa_provider.dart';
-import 'package:sports_link/services/auth_service.dart';
+import 'package:sports_link/screens/login_page.dart';
+import 'package:sports_link/screens/principal.dart';
+import 'package:sports_link/services/api_service.dart';
+import 'package:sports_link/styles/tema.dart';
+import 'package:sports_link/widgets/estados.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_PT');
-  runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => UserProvider()),
-        ChangeNotifierProvider(create: (_) => PartidaAtivaProvider()),
-      ],
-      child: const MyApp(),
-    ),
+  runApp(const Fornecedores(child: MyApp()));
+}
+
+/// State shared by the whole app.
+class Fornecedores extends StatelessWidget {
+  final Widget child;
+  final UserProvider? utilizador;
+
+  const Fornecedores({super.key, required this.child, this.utilizador});
+
+  @override
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => utilizador ?? UserProvider()),
+      ChangeNotifierProvider(create: (_) => Localizacao()),
+      ChangeNotifierProvider(create: (_) => Navegacao()),
+    ],
+    child: child,
   );
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final Widget home;
+
+  const MyApp({super.key, this.home = const AuthWrapper()});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'SPORTSLINK',
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('pt', 'PT'),
-      supportedLocales: const [Locale('pt', 'PT')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        primaryColor: Colors.orange,
-        scaffoldBackgroundColor: Colors.black,
-        colorScheme: ColorScheme.dark(
-          primary: Colors.orange,
-          secondary: Colors.orange,
-          surface: Colors.black,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          iconTheme: IconThemeData(color: Colors.orange),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.orange,
-            foregroundColor: Colors.black,
-          ),
-        ),
-        useMaterial3: false,
-      ),
-      home: const AuthWrapper(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'SPORTSLINK',
+    debugShowCheckedModeBanner: false,
+    locale: const Locale('pt', 'PT'),
+    supportedLocales: const [Locale('pt', 'PT')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: temaSportslink,
+    home: home,
+  );
 }
 
-/// Widget que verifica autenticação e redireciona
+/// Shows the login or the app, depending on the session.
 class AuthWrapper extends StatefulWidget {
   const AuthWrapper({super.key});
 
@@ -69,42 +61,52 @@ class AuthWrapper extends StatefulWidget {
 }
 
 class _AuthWrapperState extends State<AuthWrapper> {
-  bool _isLoading = true;
+  late final UserProvider _utilizador = context.read<UserProvider>();
+  bool _aCarregar = true;
+  String? _erro;
 
   @override
   void initState() {
     super.initState();
-    _checkAuth();
+    _utilizador.addListener(_sessaoMudou);
+    _continuar();
   }
 
-  Future<void> _checkAuth() async {
-    final authService = AuthService();
-    
-    if (authService.isAuthenticated()) {
-      // Carregar dados do utilizador
-      await context.read<UserProvider>().checkAuth();
+  @override
+  void dispose() {
+    _utilizador.removeListener(_sessaoMudou);
+    super.dispose();
+  }
+
+  /// When the session ends, no screen of the previous user may stay on top of the login.
+  void _sessaoMudou() {
+    if (_utilizador.user != null || !mounted) return;
+    context.read<Navegacao>().value = Separador.inicio;
+    Navigator.of(context).popUntil((rota) => rota.isFirst);
+  }
+
+  Future<void> _continuar() async {
+    setState(() {
+      _aCarregar = true;
+      _erro = null;
+    });
+    try {
+      await _utilizador.continuarSessao();
+    } catch (e) {
+      _erro = mensagemDeErro(e);
     }
-    
-    setState(() => _isLoading = false);
+    if (mounted) setState(() => _aCarregar = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(
-          child: CircularProgressIndicator(color: Colors.orange),
-        ),
-      );
+    if (_aCarregar) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
-
-    final userProvider = context.watch<UserProvider>();
-    
-    if (userProvider.isLoggedIn && userProvider.userId != null) {
-      return MainPage1(id: userProvider.userId!);
-    } else {
-      return const LoginPage();
+    if (context.watch<UserProvider>().user != null) return const Principal();
+    if (_erro != null) {
+      return Scaffold(body: Center(child: EstadoErro(mensagem: _erro!, repetir: _continuar)));
     }
+    return const LoginPage();
   }
 }
